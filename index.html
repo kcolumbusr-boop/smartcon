@@ -15,11 +15,12 @@
        추후 코드 분리 시 nonce 또는 strict-dynamic으로 강화 가능. -->
   <meta http-equiv="Content-Security-Policy" content="
     default-src 'self';
-    script-src 'self' 'unsafe-inline';
+    script-src 'self' 'unsafe-inline' https://js.tosspayments.com;
     style-src 'self' 'unsafe-inline';
-    img-src 'self' data: blob:;
+    img-src 'self' data: blob: https://static.toss.im;
     media-src 'self' blob:;
-    connect-src 'self' https://generativelanguage.googleapis.com https://*.workers.dev;
+    connect-src 'self' https://generativelanguage.googleapis.com https://*.workers.dev https://*.tosspayments.com;
+    frame-src https://*.tosspayments.com;
     font-src 'self' data:;
     object-src 'none';
     base-uri 'self';
@@ -4464,6 +4465,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     // 무료 체험 시작은 반드시 이 함수를 통과 — 1회만 허용 (__trialUsed는 만료 후에도 안 지워짐)
     function tryStartTrial(cycle) {
+      if (!state.profile) { showToast('프로필을 먼저 만들어주세요'); return false; }
       if (state.profile.__trialUsed) {
         showToast('이미 무료 체험을 사용했어요 💎 Pro 구독으로 계속 이용하세요');
         return false;
