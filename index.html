@@ -1421,7 +1421,7 @@
             <div class="plan-feat">✓ 🍳 AI 레시피 추천</div>
             <div class="plan-feat">✓ 🔔 스마트 알림</div>
           </div>
-          <button class="btn btn-primary btn-small" onclick="openProSubscribe()" style="margin-top:10px;">💎 7일 무료 체험</button>
+          <button class="btn btn-primary btn-small" id="proCtaBtn" onclick="openProSubscribe()" style="margin-top:10px;">💎 7일 무료 체험</button>
         </div>
       </div>
 
@@ -9908,19 +9908,47 @@ JSON 형식:
       document.getElementById('profTargetKcal').textContent = state.profile.targetKcal + ' kcal';
       // Pro tier badge — 만료된 trial은 자동 정리 후 FREE 표시
       cleanupExpiredTrial();
+      const lic = state.profile.__license;
+      const licActive = !!(lic && lic.exp > Date.now());
+      const proNow = state.profile.isPro || licActive;
+      const trialNow = !proNow && state.profile.__proTrial && trialDaysLeft() > 0;
       const tier = document.getElementById('tierBadge');
       if (tier) {
-        const lic = state.profile.__license;
-        if (state.profile.isPro || (lic && lic.exp > Date.now())) {
+        if (proNow) {
           tier.className = 'badge badge-pro';
           tier.textContent = 'PRO';
-        } else if (state.profile.__proTrial && trialDaysLeft() > 0) {
+        } else if (trialNow) {
           tier.className = 'badge badge-pro';
           const left = trialDaysLeft();
           tier.textContent = left > 0 ? `체험 D-${left}` : '체험';
         } else {
           tier.className = 'badge badge-free';
           tier.textContent = 'FREE';
+        }
+      }
+      // 요금제 카드 배지·버튼도 동일 상태로 동기화 (결제 후 FREE로 남는 문제 방지)
+      const planBadge = document.getElementById('currentPlanBadge');
+      if (planBadge) {
+        if (proNow || trialNow) {
+          planBadge.textContent = proNow ? 'PRO' : '체험중';
+          planBadge.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)';
+          planBadge.style.color = 'white';
+        } else {
+          planBadge.textContent = 'FREE';
+          planBadge.style.background = '';
+          planBadge.style.color = '';
+        }
+      }
+      const proCta = document.getElementById('proCtaBtn');
+      if (proCta) {
+        if (licActive) {
+          proCta.textContent = `✅ 이용 중 · ${new Date(lic.exp).toLocaleDateString('ko-KR')}까지`;
+        } else if (proNow) {
+          proCta.textContent = '✅ Pro 이용 중';
+        } else if (trialNow) {
+          proCta.textContent = `🎁 체험 중 (D-${trialDaysLeft()}) · 이용권 구매`;
+        } else {
+          proCta.textContent = '💎 7일 무료 체험';
         }
       }
       // API key status
