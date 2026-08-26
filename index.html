@@ -1387,7 +1387,7 @@
             <span class="plan-unit">원</span>
           </div>
           <div class="plan-features">
-            <div class="plan-feat">✓ 일일 사진 분석 <b>5회</b></div>
+            <div class="plan-feat">✓ 일일 사진 분석 <b><span class="freePhotoLimitNum">5</span>회</b></div>
             <div class="plan-feat">✓ 수동 기록 <b>무제한</b></div>
             <div class="plan-feat">✓ 장보기 리스트 <b>30개</b></div>
             <div class="plan-feat">✓ BMI·칼로리 계산</div>
@@ -1396,7 +1396,7 @@
             <div class="plan-feat plan-feat-off">✗ CGM 연동</div>
             <div class="plan-feat plan-feat-off">✗ AI 심층 리포트</div>
           </div>
-          <button class="btn btn-ghost btn-small" onclick="showToast('현재 Free 플랜 사용 중')" style="margin-top:10px;">현재 플랜</button>
+          <button class="btn btn-ghost btn-small" id="freePlanBtn" onclick="showToast(isProActive() ? '지금은 Pro 이용 중이에요' : '현재 Free 플랜 사용 중')" style="margin-top:10px;">현재 플랜</button>
         </div>
 
         <!-- Pro -->
@@ -4484,6 +4484,22 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     const TOSS_CLIENT_KEY = 'test_ck_0RnYX2w532YWzvbZOmdN8NeyqApQ';   // 공개용 클라이언트 키 (라이브 전환 시 live_ck_로 교체)
     const PAY_PLAN_CODE = { monthly: 'M30', yearly: 'Y365' };
 
+    // 무료 플랜 일일 사진 분석 한도 — 테스트 빌드(테스트 키)=5회, 라이브 키 전환 시 자동으로 1회
+    const FREE_DAILY_PHOTO_LIMIT = TOSS_CLIENT_KEY.startsWith('test_') ? 5 : 1;
+
+    // 오늘 무료 분석 사용량 (자정 지나면 자동 리셋)
+    function photoUsageToday() {
+      try {
+        const d = JSON.parse(localStorage.getItem('__photoDaily') || 'null');
+        return (d && d.date === new Date().toDateString()) ? d.count : 0;
+      } catch (e) { return 0; }
+    }
+    function bumpPhotoUsage() {
+      localStorage.setItem('__photoDaily', JSON.stringify({
+        date: new Date().toDateString(), count: photoUsageToday() + 1
+      }));
+    }
+
     // 토스 규격 orderId: SC-{plan}-{time36}-{rand} · worker/payment.js의 ORDER_ID_RE와 일치해야 함
     function genOrderId(planCode) {
       const rand = Array.from(crypto.getRandomValues(new Uint8Array(8)))
@@ -5865,6 +5881,16 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const apiKey = state.settings.apiKey;
       const model = state.settings.model || 'gemini-2.5-flash-lite';
       const hasKey = apiKey && apiKey.startsWith('AIza');
+
+      // 무료 플랜 일일 사진 분석 한도 — 새 사진 추가 시에만 카운트 (재분석은 무료, Pro는 무제한)
+      if (!isProActive() && typeof input === 'string' && input.startsWith('data:')) {
+        if (photoUsageToday() >= FREE_DAILY_PHOTO_LIMIT) {
+          showProUpsell('오늘의 무료 분석을 모두 사용했어요',
+            `무료 플랜은 하루 ${FREE_DAILY_PHOTO_LIMIT}회 사진 분석을 제공합니다. Pro는 무제한으로 분석할 수 있어요.`, null);
+          return;
+        }
+        bumpPhotoUsage();
+      }
 
       // 새 사진이면 누적 (한도 초과 시 안내만)
       let imgDataUrl = '';
@@ -9951,6 +9977,9 @@ JSON 형식:
           proCta.textContent = '💎 7일 무료 체험';
         }
       }
+      // Free 박스의 "현재 플랜" 표시 — Pro·체험 중엔 현재 플랜이 아님
+      const freeBtn = document.getElementById('freePlanBtn');
+      if (freeBtn) freeBtn.textContent = (proNow || trialNow) ? '무료 플랜' : '현재 플랜';
       // API key status
       const ks = document.getElementById('apiKeyStatus');
       if (ks) {
@@ -11621,31 +11650,29 @@ JSON 형식:
           <h4 class="terms-h4">제7조 (요금제)</h4>
           <p class="terms-p">
             ① <b>Free 플랜</b>: 영구 무료<br>
-            　• 일일 사진 분석 5회<br>
+            　• 일일 사진 분석 ${FREE_DAILY_PHOTO_LIMIT}회<br>
             　• 장보기 리스트 30개 제한<br>
             　• 기본 영양 계산·통계<br>
-            ② <b>Pro 월간 플랜</b>: 월 <b style="color:#fcd34d;">5,900원</b> (VAT 포함)<br>
-            　• 결제일 기준 1개월 단위 자동 갱신<br>
-            ③ <b>Pro 연간 플랜</b>: 연 <b style="color:#fcd34d;">49,000원</b> (VAT 포함)<br>
-            　• 월 4,083원 상당 · 31% 할인<br>
-            　• 결제일 기준 12개월 단위 자동 갱신<br>
-            ④ <b style="color:#6ee7b7;">7일 무료 체험</b>: 최초 가입자 제공<br>
-            　• 체험 종료 24시간 전까지 해지 시 결제 없음<br>
-            　• 체험 종료 시 자동으로 선택한 플랜으로 결제
+            ② <b>Pro 30일 이용권</b>: <b style="color:#fcd34d;">5,900원</b> (VAT 포함)<br>
+            　• 결제 즉시 활성화 · <b>자동 갱신 없음</b><br>
+            ③ <b>Pro 365일 이용권</b>: <b style="color:#fcd34d;">49,000원</b> (VAT 포함)<br>
+            　• 월 4,083원 상당 · 31% 할인 · <b>자동 갱신 없음</b><br>
+            ④ <b style="color:#6ee7b7;">7일 무료 체험</b>: 최초 1회 제공<br>
+            　• 체험은 자동 결제되지 않으며, 종료 후 계속 사용하려면 이용권을 구매합니다
           </p>
 
           <h4 class="terms-h4">제8조 (결제 수단)</h4>
           <p class="terms-p">
-            ① 결제는 Apple App Store 또는 Google Play Store의 인앱결제(IAP)를 통해 이루어집니다.<br>
-            ② 구독료는 해당 플랫폼 계정에 등록된 결제수단(신용카드·체크카드·계좌이체·간편결제 등)으로 청구됩니다.<br>
-            ③ 환율 변동으로 해외 결제 시 금액이 달라질 수 있습니다.
+            ① 결제는 <b>토스페이먼츠</b>를 통해 처리됩니다 (신용·체크카드 및 간편결제).<br>
+            ② 이용권은 결제 즉시 활성화되며, 표시된 기간 동안 이용할 수 있습니다.<br>
+            ③ 결제 시 발급되는 <b>주문번호</b>는 기기 변경·재설치 시 이용권 복원에 사용되므로 보관해야 합니다.
           </p>
 
-          <h4 class="terms-h4">제9조 (자동 갱신 및 해지)</h4>
+          <h4 class="terms-h4">제9조 (이용권 만료)</h4>
           <p class="terms-p">
-            ① 구독은 결제 주기 종료 24시간 전까지 해지하지 않으면 <b>자동 갱신</b>됩니다.<br>
-            ② 해지는 <b>앱스토어·구글플레이 [구독 관리]</b>에서 언제든 가능합니다.<br>
-            ③ 해지 시 현재 결제 기간 종료일까지는 서비스 이용 가능하며, 다음 결제일부터 Free 플랜으로 전환됩니다.
+            ① 이용권은 <b>자동 갱신되지 않으며</b>, 만료 시 Free 플랜으로 전환됩니다.<br>
+            ② 계속 이용하려면 이용권을 다시 구매하면 됩니다. 별도의 해지 절차는 필요하지 않습니다.<br>
+            ③ 만료 후에도 기록된 데이터는 유지되며, Free 플랜 범위에서 계속 이용할 수 있습니다.
           </p>
 
           <h4 class="terms-h4">제10조 (청약철회 및 환불)</h4>
@@ -12114,6 +12141,8 @@ JSON 형식:
         handlePaymentReturn();
         verifyLicenseOnline();
       }
+      // 무료 사진 분석 한도 숫자 동기화 (플랜 카드·약관 — 테스트 5회 / 라이브 1회)
+      document.querySelectorAll('.freePhotoLimitNum').forEach(el => { el.textContent = FREE_DAILY_PHOTO_LIMIT; });
 
       // 4. Save heartbeat - every 30 sec, re-save to keep data fresh
       setInterval(() => {
