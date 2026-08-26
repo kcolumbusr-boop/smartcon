@@ -4526,6 +4526,9 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         orderId, cycle, amount: p.price, ts: Date.now()
       }));
 
+      // 샌드박스 모드 (테스트 키 전용): ?paysandbox=1 로 켜면 실결제수단 없이 인증 성공 시뮬레이션
+      const useSandbox = TOSS_CLIENT_KEY.startsWith('test_') && localStorage.getItem('__paySandbox') === '1';
+
       const base = location.origin + location.pathname;
       const payment = TossPayments(TOSS_CLIENT_KEY).payment({ customerKey: TossPayments.ANONYMOUS });
       try {
@@ -4536,6 +4539,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           orderName: cycle === 'monthly' ? 'SmartCon Pro 30일 이용권' : 'SmartCon Pro 365일 이용권',
           successUrl: base + '?payment=success',
           failUrl: base + '?payment=fail',
+          ...(useSandbox ? { sandbox: { paymentResult: 'SUCCESS' } } : {}),
           card: { useEscrow: false, flowMode: 'DEFAULT', useCardPoint: false, useAppCardOnly: false }
         });
       } catch (e) {
@@ -4590,8 +4594,20 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     // 결제 리다이렉트 복귀 처리 — 앱 부팅 시(state load 직후) 1회 호출
     async function handlePaymentReturn() {
-      if (!state.profile) return;   // 프로필 없이는 구매·복원 자체가 불가
       const params = new URLSearchParams(location.search);
+      // 샌드박스 토글: ?paysandbox=1 (켜기) / ?paysandbox=0 (끄기) — 테스트 키에서만 효력
+      if (params.get('paysandbox') !== null) {
+        if (params.get('paysandbox') === '1') {
+          localStorage.setItem('__paySandbox', '1');
+          showToast('🧪 샌드박스 결제 모드 ON — 실결제수단 없이 테스트');
+        } else {
+          localStorage.removeItem('__paySandbox');
+          showToast('샌드박스 결제 모드 OFF');
+        }
+        history.replaceState(null, '', location.origin + location.pathname);
+        return;
+      }
+      if (!state.profile) return;   // 프로필 없이는 구매·복원 자체가 불가
       const flag = params.get('payment');
       let pending = null;
       try { pending = JSON.parse(localStorage.getItem('__pendingPayment') || 'null'); } catch (e) {}

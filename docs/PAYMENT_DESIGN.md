@@ -97,6 +97,17 @@
 | T10 | **승인 응답 유실 복구**: /confirm 성공 후 응답 차단(네트워크 끊기) → 앱 재시작 | 부팅 시 자동 재시도 → 워커가 `ALREADY_PROCESSED_PAYMENT`를 주문 조회로 복구 → 라이선스 발급, 이용 시작일은 최초 승인 시각 유지 |
 | T11 | **체험 재사용 차단**: 체험 만료 후 체험 버튼 재클릭 (3개 진입점 모두) | "이미 무료 체험을 사용했어요" 토스트, `__trialUsed` 유지, 체험 미시작 |
 
+### 테스트 실행 결과 (2026-08-26, 테스트 키 · localhost:8765)
+
+- ✅ T1 — 샌드박스 E2E 완주: 결제창 → 승인 → KV 기록 → 라이선스 발급 → PRO 활성화 모달
+  (주문 SC-M30-mt9japq2-6FULVpvb, 만료 2026-09-25 = 승인+30일 정확)
+- ✅ T2 400 Amount mismatch · ✅ T3 400 Invalid orderId · ✅ T4 replay 멱등 재발급 ·
+  ✅ T6 복원 성공(KV 실재 재조회) · ✅ T7 404 · ✅ T8 invalid 판정 · ✅ T11 (브라우저 패널 검증)
+- 시크릿 유효성: 가짜 paymentKey에 토스가 `NOT_FOUND_PAYMENT_SESSION` 반환 → 인증 왕복 확인
+- ⏳ 미실행: T5(결제창 취소 pending 정리), T9(환불 revoke — KV status 수동 변경 필요), T10 클라 부팅 재시도 실측
+- 테스트 중 발견·수정: ① CSP script-src가 토스 SDK 차단("결제 모듈 실패"의 근본 원인) → 토스 도메인 3종 허용
+  ② tryStartTrial 프로필 null 가드 ③ 샌드박스 토글(`?paysandbox=1`, 테스트 키 전용) 추가
+
 ## 보안 체크리스트
 
 - [x] 금액 검증은 서버(PLANS 정본) — 클라이언트 금액 불신 (payment.js:141)
