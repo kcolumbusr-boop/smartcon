@@ -4459,6 +4459,20 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       }
     }
 
+    // 무료 체험 시작은 반드시 이 함수를 통과 — 1회만 허용 (__trialUsed는 만료 후에도 안 지워짐)
+    function tryStartTrial(cycle) {
+      if (state.profile.__trialUsed) {
+        showToast('이미 무료 체험을 사용했어요 💎 Pro 구독으로 계속 이용하세요');
+        return false;
+      }
+      state.profile.__proTrial = true;
+      state.profile.__trialStart = Date.now();   // 만료 검증 위해 시작 시점 기록
+      state.profile.__trialUsed = true;          // 영구 마커 — cleanupExpiredTrial이 지우지 않음
+      if (cycle) state.profile.__trialCycle = cycle;
+      save();
+      return true;
+    }
+
     // 모든 Pro 게이트는 이 함수를 통과해야 함. 진짜 구독 OR 유효한 trial.
     function isProActive() {
       if (!state.profile) return false;
@@ -5059,9 +5073,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       // Pro check: 진짜 Pro 또는 만료 안 된 trial만 통과
       if (!isProActive()) {
         showProUpsell('음성으로 음식 기록', '사진 촬영 대신 말로 기록하세요. "방금 딸기 150g 먹었어" 같이 자연스러운 문장 OK', () => {
-          state.profile.__proTrial = true;
-          state.profile.__trialStart = Date.now();   // 만료 검증 위해 시작 시점 기록
-          save();
+          if (!tryStartTrial()) return;   // 체험 1회 제한
           // Pro upsell 이후에는 이미 gesture가 소실됨 → 권한 없으면 진단 모달로 유도
           runVoiceFoodCapture(null);
         });
@@ -8094,9 +8106,7 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
       if (!SpeechRec) { showToast('이 브라우저는 음성 인식 미지원'); return; }
       if (!isProActive()) {
         showProUpsell('음성으로 장보기 추가', '"우유 두 팩, 사과 5개" 같이 한 번에 여러 품목 추가 가능', () => {
-          state.profile.__proTrial = true;
-          state.profile.__trialStart = Date.now();   // 만료 검증 위해 시작 시점 기록
-          save();
+          if (!tryStartTrial()) return;   // 체험 1회 제한
           runVoiceShoppingCapture(null);
         });
         return;
@@ -11220,10 +11230,7 @@ JSON 형식:
     function startProTrial(cycle) {
       const p = PRICING[cycle];
       closeModal();
-      state.profile.__proTrial = true;
-      state.profile.__trialStart = Date.now();
-      state.profile.__trialCycle = cycle;
-      save();
+      if (!tryStartTrial(cycle)) return;   // 체험 1회 제한
       const badge = document.getElementById('currentPlanBadge');
       if (badge) { badge.textContent = '체험중'; badge.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)'; badge.style.color = 'white'; }
       showToast(`🎁 7일 무료 체험 시작! (${cycle === 'monthly' ? '월간' : '연간'} ${p.price.toLocaleString()}원)`);
