@@ -4478,7 +4478,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     // ============== PRO 결제 (토스페이먼츠 결제창 · 단건 이용권) ==============
     // 설계 정본: docs/PAYMENT_DESIGN.md · 서버: worker/payment.js
-    const PAY_WORKER_URL = '';   // 결제 워커 배포 후 URL 기입 — 비어 있으면 결제 버튼이 안내만 표시
+    const PAY_WORKER_URL = 'https://smartcon-payment.kcolumbusr.workers.dev';   // 결제 워커 (2026-08-26 배포)
     const TOSS_CLIENT_KEY = 'test_ck_0RnYX2w532YWzvbZOmdN8NeyqApQ';   // 공개용 클라이언트 키 (라이브 전환 시 live_ck_로 교체)
     const PAY_PLAN_CODE = { monthly: 'M30', yearly: 'Y365' };
 
