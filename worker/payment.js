@@ -32,6 +32,7 @@ const ORDER_ID_RE = /^SC-(M30|Y365)-[a-z0-9]{1,13}-[A-Za-z0-9_-]{8,32}$/;
 // CORS 허용 origin (쿠팡 워커와 동일 정책)
 const ALLOWED_ORIGINS = [
   'https://kcolumbusr-boop.github.io',
+  'https://smartcon-test.pages.dev',   // 폰 테스트용 Cloudflare Pages (테스트 키 빌드)
   'http://localhost:8765'   // 로컬 개발 서버
 ];
 
