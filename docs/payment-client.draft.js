@@ -1,8 +1,8 @@
 // ==================================================================
-// SmartCon — Pro 결제 클라이언트 초안 (index.html 병합용 · 아직 미통합)
+// SmartCon — Pro 결제 클라이언트 초안 (※ 2026-08-26 병합 완료 — 정본은 index.html)
 // ------------------------------------------------------------------
-// 이 파일은 실행되지 않습니다. 사용자 승인 후 index.html의 지정 위치에
-// 병합하는 "코딩 준비" 초안입니다. 병합 지점은 docs/PAYMENT_DESIGN.md 참조.
+// 이 파일은 병합 전 초안의 보존본입니다. 실제 동작 코드는 index.html의
+// "PRO 결제" 섹션이며, 이후 수정은 index.html에만 하세요.
 //
 // 의존: 기존 index.html의 state / save() / showToast() / openModal() /
 //       closeModal() / escapeHtml() / PRICING / isProActive()

@@ -1,6 +1,7 @@
 # SmartCon Pro 결제 설계 (초안 v1)
 
-> 작성: 2026-08-26 · 상태: **초안 — 코드 미통합, 워커 미배포** · 리뷰 1회 반영(BUG 1~3 수정, 아래 이력)
+> 작성: 2026-08-26 · 상태: **클라이언트 병합 A~E 완료 (테스트 키 적용) — 워커 미배포** · 리뷰 1회 반영(BUG 1~3 수정, 아래 이력)
+> 남은 것: wrangler 인증 → KV 생성 → 시크릿 2개 → 워커 배포 → index.html의 `PAY_WORKER_URL` 기입 → T1~T11
 > 관련: 90일 수익화 계획 Phase 4 (Pro 과금, WAU 100+ 조건부)
 > 코드 초안: [worker/payment.js](../worker/payment.js) · [worker/wrangler-payment.toml](../worker/wrangler-payment.toml) · [docs/payment-client.draft.js](payment-client.draft.js)
 
