@@ -1,0 +1,25 @@
+# SmartCon 결제 워커 배포 설정 (초안 · 미배포)
+# 사용법: docs/PAYMENT_DESIGN.md 참조
+#
+# 배포 명령 (이 파일을 명시적으로 지정):
+#   wrangler deploy --config wrangler-payment.toml
+
+name = "smartcon-payment"
+main = "payment.js"
+compatibility_date = "2024-09-01"
+
+# KV 네임스페이스 — 배포 전 생성 후 id 기입:
+#   wrangler kv namespace create LICENSES
+kv_namespaces = [
+  { binding = "LICENSES", id = "<생성 후 ID 기입>" }
+]
+
+# ⚠️ 시크릿은 wrangler secret 명령으로만 설정 (이 파일에 직접 쓰지 마세요)
+#   wrangler secret put TOSS_SECRET_KEY --config wrangler-payment.toml
+#   wrangler secret put LICENSE_SIGNING_KEY --config wrangler-payment.toml
+#
+# TOSS_SECRET_KEY: 토스페이먼츠 개발자센터 > API 키 (테스트: test_sk_..., 라이브: live_sk_...)
+# LICENSE_SIGNING_KEY: 임의 랜덤 64자 — 생성 예: openssl rand -hex 32
+#
+# 무료 티어: 일 100,000 요청 · KV 읽기 100,000/일 · 쓰기 1,000/일
+# 결제 승인은 하루 수십 건 수준이므로 KV 쓰기 한도(1,000/일)로 충분
