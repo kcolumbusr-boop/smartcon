@@ -1410,7 +1410,7 @@
             <span class="plan-num" id="proPrice">5,900</span>
             <span class="plan-unit" id="proUnit">원/30일</span>
           </div>
-          <div class="plan-price-note" id="proNote">자동 결제 없음 · 만료 후 재구매</div>
+          <div class="plan-price-note" id="proNote">자동 결제 없음 · 언제든 연장</div>
           <div class="plan-features">
             <div class="plan-feat">✓ <b>무제한</b> 사진·음성 분석</div>
             <div class="plan-feat">✓ 🎤 음성 기록 (식단·장보기)</div>
@@ -1425,7 +1425,7 @@
         </div>
       </div>
 
-      <div class="plans-bottom-note">
+      <div class="plans-bottom-note" id="trialNote">
         🎁 <b>첫 7일 무료 체험</b> · 자동 결제 없음 · 계속 쓰려면 이용권 구매
       </div>
       <button class="btn btn-ghost btn-small" onclick="restorePurchase()" style="margin-top:8px; width:100%;">
@@ -4506,6 +4506,12 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     const TOSS_CLIENT_KEY = 'test_ck_0RnYX2w532YWzvbZOmdN8NeyqApQ';   // 공개용 클라이언트 키 (라이브 전환 시 live_ck_로 교체)
     const PAY_PLAN_CODE = { monthly: 'M30', yearly: 'Y365' };
 
+    // 아직 기간이 남은 구매 이용권 (체험은 제외). 없으면 null
+    function activeLicense() {
+      const lic = state.profile && state.profile.__license;
+      return lic && lic.exp > Date.now() ? lic : null;
+    }
+
     // 무료 플랜 일일 사진 분석 한도 — 테스트 빌드(테스트 키)=5회, 라이브 키 전환 시 자동으로 1회
     const FREE_DAILY_PHOTO_LIMIT = TOSS_CLIENT_KEY.startsWith('test_') ? 5 : 1;
 
@@ -4567,6 +4573,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       }
 
       const orderId = genOrderId(planCode);
+      const current = activeLicense();
       // 리다이렉트로 페이지가 새로 뜨므로, 돌아왔을 때 대조할 주문 정보를 보관
       localStorage.setItem('__pendingPayment', JSON.stringify({
         orderId, cycle, amount: p.price, ts: Date.now()
@@ -4585,6 +4592,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           orderName: cycle === 'monthly' ? 'SmartCon Pro 30일 이용권' : 'SmartCon Pro 365일 이용권',
           successUrl: base + '?payment=success',
           failUrl: base + '?payment=fail',
+          // 이용 중 재구매 — 서버가 이 주문의 남은 기간 뒤에 새 기간을 이어 붙임
+          ...(current && current.oid ? { metadata: { prevOrderId: current.oid } } : {}),
           ...(useSandbox ? { sandbox: { paymentResult: 'SUCCESS' } } : {}),
           card: { useEscrow: false, flowMode: 'DEFAULT', useCardPoint: false, useAppCardOnly: false }
         });
@@ -4786,7 +4795,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     // 구매 복원 — 프로필 화면 버튼에서 호출
     async function restorePurchase() {
       if (!PAY_WORKER_URL) { showToast('⏳ 결제 서버 준비 중입니다 — 곧 열립니다'); return; }
-      const orderId = prompt('구매 시 받은 주문번호를 입력하세요\n(예: SC-M30-xxxxx-xxxxxxxx)');
+      const orderId = prompt('가장 최근에 구매한 주문번호를 입력하세요\n(예: SC-M30-xxxxx-xxxxxxxx)');
       if (!orderId) return;
       try {
         const res = await fetch(PAY_WORKER_URL + '/restore', {
@@ -4799,6 +4808,12 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           showToast('❌ 복원 실패: ' + (data.error === 'Order not found' ? '주문을 찾을 수 없습니다' :
                      data.error === 'License expired' ? '만료된 이용권입니다' :
                      data.retryable ? '서버가 잠시 불안정해요. 잠시 후 다시 시도해주세요' : data.error));
+          return;
+        }
+        // 연장하기 전 주문번호를 넣은 경우 — 지금 이용권이 더 길면 줄이지 않음
+        const current = activeLicense();
+        if (current && current.exp > data.expiresAt) {
+          showToast('✅ 지금 이용권의 기간이 더 길어 그대로 유지했어요');
           return;
         }
         applyLicense(data, orderId.trim());
@@ -10056,7 +10071,7 @@ JSON 형식:
       const proCta = document.getElementById('proCtaBtn');
       if (proCta) {
         if (licActive) {
-          proCta.textContent = `✅ 이용 중 · ${new Date(lic.exp).toLocaleDateString('ko-KR')}까지`;
+          proCta.innerHTML = `<span>✅ 이용 중<br><span style="white-space:nowrap;">${new Date(lic.exp).toLocaleDateString('ko-KR')}까지</span></span>`;
         } else if (proNow) {
           proCta.textContent = '✅ Pro 이용 중';
         } else if (trialNow) {
@@ -10065,6 +10080,8 @@ JSON 형식:
           proCta.textContent = '💎 7일 무료 체험';
         }
       }
+      const trialNote = document.getElementById('trialNote');
+      if (trialNote) trialNote.style.display = proNow ? 'none' : '';
       // Free 박스의 "현재 플랜" 표시 — Pro·체험 중엔 현재 플랜이 아님
       const freeBtn = document.getElementById('freePlanBtn');
       if (freeBtn) freeBtn.textContent = (proNow || trialNow) ? '무료 플랜' : '현재 플랜';
@@ -11561,8 +11578,8 @@ JSON 형식:
 
     // ============== PRICING & SUBSCRIPTION ==============
     const PRICING = {
-      monthly: { price: 5900, period: '월', unit: '원/30일', sub: '30일 이용권', note: '자동 결제 없음 · 만료 후 재구매' },
-      yearly:  { price: 49000, period: '년', unit: '원/365일', sub: '365일 이용권 · 2달 무료', note: '월 4,083원 상당 · 31% 할인' }
+      monthly: { price: 5900, days: 30, period: '월', unit: '원/30일', sub: '30일 이용권', note: '자동 결제 없음 · 언제든 연장' },
+      yearly:  { price: 49000, days: 365, period: '년', unit: '원/365일', sub: '365일 이용권 · 2달 무료', note: '월 4,083원 상당 · 31% 할인' }
     };
 
     function switchPlanCycle(cycle) {
@@ -11579,13 +11596,15 @@ JSON 형식:
     function openProSubscribe() {
       const cycle = window.__selectedCycle || 'monthly';
       const p = PRICING[cycle];
+      const current = activeLicense();
+      const until = new Date((current ? current.exp : Date.now()) + p.days * 86400000).toLocaleDateString('ko-KR');
       const m = document.getElementById('modalContent');
       m.innerHTML = `
         <div class="modal-handle"></div>
         <div style="text-align:center; margin-bottom:16px;">
           <div style="font-size:48px; filter:drop-shadow(0 4px 12px rgba(245,158,11,.4));">💎</div>
           <div style="font-size:22px; font-weight:900; margin-top:8px; background:linear-gradient(135deg,#fbbf24,#f59e0b); -webkit-background-clip:text; background-clip:text; color:transparent;">SmartCon Pro</div>
-          <div style="color:var(--muted); font-size:13px; margin-top:4px;">이용권 구매 또는 7일 무료 체험 · 자동 결제 없음</div>
+          <div style="color:var(--muted); font-size:13px; margin-top:4px;">${current ? '이용권 연장' : '이용권 구매 또는 7일 무료 체험'} · 자동 결제 없음</div>
         </div>
 
         <div style="background:linear-gradient(145deg, rgba(245,158,11,.12), rgba(217,119,6,.06)); border:1.5px solid rgba(245,158,11,.4); border-radius:14px; padding:16px; margin-bottom:14px; text-align:center;">
@@ -11595,6 +11614,8 @@ JSON 형식:
             <span style="font-size:14px; color:var(--muted); font-weight:600;">${p.unit}</span>
           </div>
           <div style="font-size:12px; color:#fcd34d; margin-top:6px;">${p.note}</div>
+          <div style="font-size:13px; color:var(--text); font-weight:700; margin-top:10px;">📅 지금 사면 ${until}까지</div>
+          ${current ? `<div style="font-size:11px; color:var(--muted); margin-top:3px;">남은 기간(${new Date(current.exp).toLocaleDateString('ko-KR')}까지) 뒤에 ${p.days}일이 더해져요</div>` : ''}
         </div>
 
         <div style="background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.05); border-radius:12px; padding:14px; margin-bottom:14px;">
@@ -11612,7 +11633,7 @@ JSON 형식:
         </div>
 
         <div style="background:rgba(59,130,246,.08); border-left:3px solid #3b82f6; border-radius:8px; padding:12px; font-size:12px; color:#93c5fd; margin-bottom:14px; line-height:1.6;">
-          ℹ️ 체험은 <b>자동 결제되지 않습니다</b>. 계속 쓰려면 이용권을 구매하세요.<br>
+          ${current ? 'ℹ️ 이용권은 <b>자동 결제되지 않습니다</b>.' : 'ℹ️ 체험은 <b>자동 결제되지 않습니다</b>. 계속 쓰려면 이용권을 구매하세요.'}<br>
           구매 후 7일 이내·미사용 시 <b>전액 환불</b> (고객센터 문의)
         </div>
 
@@ -11620,10 +11641,10 @@ JSON 형식:
           💳 바로 구매하기 (${p.price.toLocaleString()}원)
         </button>
         <div style="height:8px"></div>
-        <button class="btn btn-ghost" onclick="startProTrial('${cycle}')">
+        ${current ? '' : `<button class="btn btn-ghost" onclick="startProTrial('${cycle}')">
           🎁 7일 무료로 체험하기
         </button>
-        <div style="height:8px"></div>
+        <div style="height:8px"></div>`}
         <button class="btn btn-ghost" onclick="closeModal()">나중에</button>
 
         <div style="text-align:center; margin-top:12px; font-size:10px; color:var(--muted); line-height:1.5;">

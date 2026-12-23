@@ -156,14 +156,38 @@ function isRetryable(result, lookup) {
   return result.status >= 500 || RETRYABLE_CODES.includes(result.code);
 }
 
+// 주문 기록 찾기 — KV에 없으면 토스 결제 내역으로 복구.
+// known=false : 토스 조회 실패로 결제 여부를 모름 ("없는 주문"과 반드시 구분)
+async function findOrder(orderId, env, visited) {
+  const saved = await env.LICENSES.get('order:' + orderId, 'json');
+  if (saved) return { known: true, record: saved };
+  const planCode = ORDER_ID_RE.exec(orderId)[1];
+  const lookup = await fetchPaymentByOrderId(orderId, env.TOSS_SECRET_KEY);
+  if (!isPaid(lookup.payment, PLANS[planCode])) return { known: lookup.known, record: null };
+  return { known: true, record: await recordPaidOrder(lookup.payment, orderId, planCode, env, visited) };
+}
+
+// 이용 기간이 시작되는 시각 — 이용 중에 다시 샀으면 이전 이용권이 끝나는 때, 아니면 승인 시각.
+// 이전 주문번호는 앱이 결제 metadata로 보내고, 남은 기간은 서버 기록으로만 계산 (클라이언트 날짜는 신뢰하지 않음)
+async function periodStart(payment, approvedAt, env, visited) {
+  const prevId = payment.metadata && payment.metadata.prevOrderId;
+  // visited: 서로를 이전 주문으로 가리키는 조작된 주문의 무한 반복 차단
+  if (typeof prevId !== 'string' || !ORDER_ID_RE.test(prevId) || visited.includes(prevId)) return approvedAt;
+  const prev = await findOrder(prevId, env, visited);
+  // 모르는 채로 짧게 발급하면 남은 기간이 사라짐 → 500(retryable)으로 다시 시도하게 함
+  if (!prev.known) throw new Error('이전 주문 조회 실패: ' + prevId);
+  return prev.record && prev.record.status === 'DONE' ? Math.max(approvedAt, prev.record.expiresAt) : approvedAt;
+}
+
 // 결제 완료 건 → 주문 기록 저장. 저장이 실패해도 발급은 막지 않음
 // (기록이 없으면 /confirm 재시도·/restore가 토스 조회로 다시 채움)
-async function recordPaidOrder(payment, orderId, planCode, env) {
+async function recordPaidOrder(payment, orderId, planCode, env, visited = []) {
   // approvedAt은 토스 승인 시각 기준 — 늦게 복구돼도 이용 기간이 다시 시작되지 않게
   const approvedAt = Date.parse(payment.approvedAt) || Date.now();
+  const startsAt = await periodStart(payment, approvedAt, env, [...visited, orderId]);
   const record = {
     orderId, paymentKey: payment.paymentKey, plan: planCode, amount: PLANS[planCode].amount,
-    approvedAt, expiresAt: approvedAt + PLANS[planCode].days * 86400000, status: 'DONE',
+    approvedAt, expiresAt: startsAt + PLANS[planCode].days * 86400000, status: 'DONE',
     method: payment.method || '', receiptUrl: (payment.receipt && payment.receipt.url) || ''
   };
   try {
@@ -246,16 +270,10 @@ async function handleVerify(body, env, cors) {
 // POST /restore { orderId } — 주문번호(=라이선스 키)로 재발급. 랜덤 접미사라 추측 불가.
 async function handleRestore(body, env, cors) {
   const orderId = String((body && body.orderId) || '').trim();
-  const m = ORDER_ID_RE.exec(orderId);
-  if (!m) return json({ ok: false, error: 'Invalid orderId' }, 400, cors);
+  if (!ORDER_ID_RE.test(orderId)) return json({ ok: false, error: 'Invalid orderId' }, 400, cors);
 
-  let record = await env.LICENSES.get('order:' + orderId, 'json');
-  if (!record) {
-    // 결제는 됐는데 기록이 없는 주문 — 토스에 직접 확인해 복구
-    const lookup = await fetchPaymentByOrderId(orderId, env.TOSS_SECRET_KEY);
-    if (!lookup.known) return json({ ok: false, error: 'Temporary error', retryable: true }, 503, cors);
-    if (isPaid(lookup.payment, PLANS[m[1]])) record = await recordPaidOrder(lookup.payment, orderId, m[1], env);
-  }
+  const { known, record } = await findOrder(orderId, env);
+  if (!known) return json({ ok: false, error: 'Temporary error', retryable: true }, 503, cors);
   if (!record || record.status !== 'DONE') {
     return json({ ok: false, error: 'Order not found' }, 404, cors);
   }

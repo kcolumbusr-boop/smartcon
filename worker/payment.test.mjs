@@ -33,7 +33,7 @@ async function call(path, body, { kv = makeKv(), confirm = offline, lookup = off
   globalThis.fetch = async (url) => {
     const kind = String(url).endsWith('/confirm') ? 'confirm' : 'lookup';
     calls.push(kind);
-    return kind === 'confirm' ? confirm() : lookup();
+    return kind === 'confirm' ? confirm() : lookup(String(url));
   };
   try {
     const res = await worker.fetch(
@@ -147,6 +147,75 @@ test('금액 위조 → 토스를 부르지 않고 거절', async () => {
   const r = await call('/confirm', { ...confirmBody, amount: 100 });
   assert.equal(r.status, 400);
   assert.deepEqual(r.calls, []);
+});
+
+// ---------- 이용 중 재구매: 남은 기간 뒤에 이어 붙임 ----------
+
+const PREV = 'SC-Y365-mt9japq1-PREVORDR';
+const prevRecord = (extra = {}) => ({ orderId: PREV, plan: 'Y365', status: 'DONE', expiresAt: Date.now() + 100 * DAY, ...extra });
+const kvWithPrev = (extra) => makeKv({ initial: { ['order:' + PREV]: prevRecord(extra) } });
+const renewal = (extra = {}) => payment('DONE', { metadata: { prevOrderId: PREV }, ...extra });
+const daysLeft = (r) => Math.round((r.data.expiresAt - Date.now()) / DAY);
+const byOrder = (map) => (url) => {
+  const hit = Object.entries(map).find(([id]) => url.endsWith(id));
+  return hit ? reply(200, hit[1])() : reply(404, { code: 'NOT_FOUND_PAYMENT' })();
+};
+
+test('이용 중 재구매 → 남은 100일 + 30일', async () => {
+  const r = await call('/confirm', confirmBody, { kv: kvWithPrev(), confirm: reply(200, renewal()) });
+  assert.equal(daysLeft(r), 130);
+});
+
+test('재구매 승인을 다시 요청해도 기간이 또 늘지 않음', async () => {
+  const first = await call('/confirm', confirmBody, { kv: kvWithPrev(), confirm: reply(200, renewal()) });
+  const again = await call('/confirm', confirmBody, { kv: first.kv });
+  assert.equal(again.data.expiresAt, first.data.expiresAt);
+});
+
+test('재구매 주문의 기록이 없어도 복원하면 합산된 기간 그대로', async () => {
+  const r = await call('/restore', { orderId: ORDER }, { kv: kvWithPrev(), lookup: reply(200, renewal()) });
+  assert.equal(daysLeft(r), 130);
+});
+
+test('이미 끝난 이용권 → 산 날부터 30일', async () => {
+  const r = await call('/confirm', confirmBody, { kv: kvWithPrev({ expiresAt: Date.now() - DAY }), confirm: reply(200, renewal()) });
+  assert.equal(daysLeft(r), 30);
+});
+
+test('환불된 이용권의 남은 기간은 더하지 않음', async () => {
+  const r = await call('/confirm', confirmBody, { kv: kvWithPrev({ status: 'REFUNDED' }), confirm: reply(200, renewal()) });
+  assert.equal(daysLeft(r), 30);
+});
+
+test('이전 주문의 기록이 없으면 토스 결제 내역으로 확인해 합산', async () => {
+  const r = await call('/confirm', confirmBody, {
+    confirm: reply(200, renewal()), lookup: byOrder({ [PREV]: payment('DONE', { orderId: PREV, totalAmount: 49000 }) })
+  });
+  assert.equal(daysLeft(r), 395);
+});
+
+test('이전 주문을 확인할 수 없으면 짧게 발급하지 않고 재시도', async () => {
+  const r = await call('/confirm', confirmBody, { confirm: reply(200, renewal()), lookup: offline });
+  assert.equal(r.data.ok, false);
+  assert.equal(r.data.retryable, true);
+  assert.equal(saved(r.kv), false);
+});
+
+for (const [name, prevOrderId] of [['결제 안 된', PREV], ['형식이 틀린', 'x'], ['문자열이 아닌', { a: 1 }], ['자기 자신인', ORDER]]) {
+  test(`${name} 이전 주문번호 → 30일만`, async () => {
+    const r = await call('/confirm', confirmBody, {
+      confirm: reply(200, renewal({ metadata: { prevOrderId } })), lookup: byOrder({ [ORDER]: renewal({ metadata: { prevOrderId } }) })
+    });
+    assert.equal(daysLeft(r), 30);
+  });
+}
+
+test('두 주문이 서로를 이전 주문으로 가리켜도 멈추지 않고 끝남', async () => {
+  const r = await call('/confirm', confirmBody, {
+    confirm: reply(200, renewal()),
+    lookup: byOrder({ [PREV]: payment('DONE', { orderId: PREV, totalAmount: 49000, metadata: { prevOrderId: ORDER } }), [ORDER]: renewal() })
+  });
+  assert.equal(daysLeft(r), 395);
 });
 
 // ---------- 환불 ----------
