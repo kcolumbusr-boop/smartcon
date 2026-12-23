@@ -95,7 +95,7 @@
 | T8 | 토큰 변조 (localStorage에서 exp 수정) | `/verify` active:false — 단 v1 클라이언트는 로컬 exp만 보므로 한계 명시 ↓ |
 | T9 | 환불 시뮬레이션: KV status=REFUNDED 후 /verify | active:false, reason:"revoked" |
 | T10 | **승인 응답 유실 복구**: /confirm 성공 후 응답 차단(네트워크 끊기) → 앱 재시작 | 부팅 시 자동 재시도 → 워커가 `ALREADY_PROCESSED_PAYMENT`를 주문 조회로 복구 → 라이선스 발급, 이용 시작일은 최초 승인 시각 유지 |
-| T11 | **체험 재사용 차단**: 체험 만료 후 체험 버튼 재클릭 (3개 진입점 모두) | "이미 무료 체험을 사용했어요" 토스트, `__trialUsed` 유지, 체험 미시작 |
+| T11 | **체험 재사용 차단**: 체험 만료 후 체험 버튼 재클릭 | "이미 무료 체험을 사용했어요" 토스트, `__trialUsed` 유지, 체험 미시작 |
 
 ### 테스트 실행 결과 (2026-08-26, 테스트 키 · localhost:8765)
 
