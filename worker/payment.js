@@ -198,6 +198,30 @@ async function recordPaidOrder(payment, orderId, planCode, env, visited = []) {
   return record;
 }
 
+// ---------- 복원 횟수 제한 ----------
+
+// 주문번호를 여러 사람이 돌려 쓰는 것을 막음. 30일이 지난 복원부터 자동으로 풀림.
+// 앱의 안내 문구(index.html RESTORE_RULE)와 일치해야 함.
+const RESTORE_LIMIT = 5;
+const RESTORE_WINDOW_DAYS = 30;
+const RESTORE_WINDOW_MS = RESTORE_WINDOW_DAYS * 86400000;
+
+// 최근 30일 안의 복원 시각 목록 (오래된 순)
+async function recentRestores(orderId, env) {
+  const times = (await env.LICENSES.get('restores:' + orderId, 'json')) || [];
+  return times.filter(t => t > Date.now() - RESTORE_WINDOW_MS);
+}
+
+// 주문 기록과 다른 키에 저장 — 같은 기록에 쓰면 그 사이의 환불(REFUNDED) 표시를 덮어쓸 수 있음.
+// 저장이 실패해도 돈을 낸 사람의 복원은 막지 않음.
+async function saveRestores(orderId, times, env) {
+  try {
+    await env.LICENSES.put('restores:' + orderId, JSON.stringify(times), { expirationTtl: RESTORE_WINDOW_DAYS * 86400 });
+  } catch (e) {
+    console.error('[payment] 복원 횟수 저장 실패 — 복원은 계속:', orderId, e);
+  }
+}
+
 // ---------- 핸들러 ----------
 
 // POST /confirm { paymentKey, orderId, amount }
@@ -216,9 +240,16 @@ async function handleConfirm(body, env, cors) {
     return json({ ok: false, error: 'Amount mismatch' }, 400, cors);
   }
 
+  // 주문번호만 아는 사람이 복원 횟수 제한을 우회하지 못하게, 결제한 사람만 아는 paymentKey를 대조
+  const isOthersKey = (paidKey) => !!paidKey && paidKey !== paymentKey;
+  const keyMismatch = () => json({
+    ok: false, code: 'PAYMENT_KEY_MISMATCH', message: '결제 정보가 일치하지 않습니다', retryable: false
+  }, 403, cors);
+
   // 2) 이미 승인된 주문이면 (새로고침·재시도) 토큰만 재발급 — 멱등 처리
   const existing = await env.LICENSES.get('order:' + orderId, 'json');
   if (existing && existing.status === 'DONE') {
+    if (isOthersKey(existing.paymentKey)) return keyMismatch();
     const token = await issueLicenseToken(existing, env.LICENSE_SIGNING_KEY);
     return json({ ok: true, token, plan: existing.plan, expiresAt: existing.expiresAt, replayed: true }, 200, cors);
   }
@@ -241,6 +272,7 @@ async function handleConfirm(body, env, cors) {
         ok: false, code: result.code, message: result.message, retryable: isRetryable(result, lookup)
       }, result.status || 500, cors);
     }
+    if (isOthersKey(lookup.payment.paymentKey)) return keyMismatch();
     payment = lookup.payment;
   }
 
@@ -280,8 +312,19 @@ async function handleRestore(body, env, cors) {
   if (record.expiresAt <= Date.now()) {
     return json({ ok: false, error: 'License expired', expiresAt: record.expiresAt }, 410, cors);
   }
+
+  const restores = await recentRestores(orderId, env);
+  if (restores.length >= RESTORE_LIMIT) {
+    return json({
+      ok: false, code: 'RESTORE_LIMIT', retryAt: restores[0] + RESTORE_WINDOW_MS,
+      error: `이 주문번호는 최근 ${RESTORE_WINDOW_DAYS}일 동안 ${RESTORE_LIMIT}번 복원되어 지금은 더 복원할 수 없어요`
+    }, 429, cors);
+  }
   const token = await issueLicenseToken(record, env.LICENSE_SIGNING_KEY);
-  return json({ ok: true, token, plan: record.plan, expiresAt: record.expiresAt }, 200, cors);
+  await saveRestores(orderId, [...restores, Date.now()], env);
+  return json({
+    ok: true, token, plan: record.plan, expiresAt: record.expiresAt, restoresLeft: RESTORE_LIMIT - restores.length - 1
+  }, 200, cors);
 }
 
 // ---------- 엔트리 ----------

@@ -17,10 +17,11 @@ const offline = () => { throw new TypeError('network down'); };
 
 function makeKv({ initial = {}, failPut = false } = {}) {
   const data = new Map(Object.entries(initial).map(([k, v]) => [k, JSON.stringify(v)]));
+  const ttl = new Map();
   return {
-    data,
+    data, ttl,
     get: async (k) => (data.has(k) ? JSON.parse(data.get(k)) : null),
-    put: async (k, v) => { if (failPut) throw new Error('KV down'); data.set(k, v); }
+    put: async (k, v, o) => { if (failPut) throw new Error('KV down'); data.set(k, v); ttl.set(k, o && o.expirationTtl); }
   };
 }
 
@@ -216,6 +217,85 @@ test('두 주문이 서로를 이전 주문으로 가리켜도 멈추지 않고 
     lookup: byOrder({ [PREV]: payment('DONE', { orderId: PREV, totalAmount: 49000, metadata: { prevOrderId: ORDER } }), [ORDER]: renewal() })
   });
   assert.equal(daysLeft(r), 395);
+});
+
+// ---------- 복원 횟수 제한: 주문번호 하나당 30일에 5번 ----------
+
+const paidRecord = (extra = {}) => ({
+  orderId: ORDER, paymentKey: 'pk_test', plan: 'M30', status: 'DONE', expiresAt: Date.now() + 20 * DAY, ...extra
+});
+const kvPaid = (more = {}) => makeKv({ initial: { ['order:' + ORDER]: paidRecord(), ...more } });
+const restoreTimes = async (n, kv) => {
+  const out = [];
+  for (let i = 0; i < n; i++) out.push(await call('/restore', { orderId: ORDER }, { kv }));
+  return out;
+};
+
+test('5번까지 복원되고 남은 횟수를 알려줌, 6번째는 거절', async () => {
+  const r = await restoreTimes(6, kvPaid());
+  assert.deepEqual(r.slice(0, 5).map((x) => x.data.restoresLeft), [4, 3, 2, 1, 0]);
+  assert.equal(r[5].status, 429);
+  assert.equal(r[5].data.code, 'RESTORE_LIMIT');
+  assert.equal(r[5].data.token, undefined);
+  assert.equal(Math.round((r[5].data.retryAt - Date.now()) / DAY), 30);
+});
+
+test('30일이 지난 복원 기록은 세지 않음', async () => {
+  const old = [31, 32, 33, 34, 35].map((d) => Date.now() - d * DAY).reverse();
+  const [r] = await restoreTimes(1, kvPaid({ ['restores:' + ORDER]: old }));
+  assert.equal(r.data.ok, true);
+  assert.equal(r.data.restoresLeft, 4);
+});
+
+test('복원 횟수는 주문마다 따로 셈', async () => {
+  const kv = kvPaid({ ['order:' + PREV]: prevRecord() });
+  await restoreTimes(6, kv);
+  const r = await call('/restore', { orderId: PREV }, { kv });
+  assert.equal(r.data.restoresLeft, 4);
+});
+
+test('실패한 복원(만료)은 횟수에 넣지 않음', async () => {
+  const kv = makeKv({ initial: { ['order:' + ORDER]: paidRecord({ expiresAt: Date.now() - DAY }) } });
+  const [r] = await restoreTimes(1, kv);
+  assert.equal(r.status, 410);
+  assert.equal(kv.data.has('restores:' + ORDER), false);
+});
+
+test('횟수 저장이 실패해도 산 사람의 복원은 막지 않음', async () => {
+  const kv = { ...kvPaid(), put: async () => { throw new Error('KV down'); } };
+  const [r] = await restoreTimes(1, kv);
+  assert.equal(r.data.ok, true);
+});
+
+test('횟수는 주문 기록과 따로 저장되고 30일 뒤 자동 삭제됨', async () => {
+  const kv = kvPaid();
+  const before = kv.data.get('order:' + ORDER);
+  await restoreTimes(1, kv);
+  assert.equal(kv.data.get('order:' + ORDER), before);
+  assert.equal(kv.ttl.get('restores:' + ORDER), 30 * 86400);
+});
+
+test('주문번호만 알고 승인 요청으로 우회 → 이용권을 주지 않음', async () => {
+  const r = await call('/confirm', { ...confirmBody, paymentKey: 'guess' }, { kv: kvPaid() });
+  assert.equal(r.status, 403);
+  assert.equal(r.data.token, undefined);
+  assert.equal(r.data.retryable, false);
+});
+
+test('기록이 없는 주문도 결제 키가 다르면 우회할 수 없음', async () => {
+  const r = await call('/confirm', { ...confirmBody, paymentKey: 'guess' }, {
+    confirm: reply(404, { code: 'NOT_FOUND_PAYMENT' }), lookup: reply(200, payment('DONE'))
+  });
+  assert.equal(r.status, 403);
+  assert.equal(r.data.token, undefined);
+  assert.equal(saved(r.kv), false);
+});
+
+test('산 사람의 승인 재요청은 횟수와 관계없이 됨', async () => {
+  const kv = kvPaid();
+  await restoreTimes(6, kv);
+  const r = await call('/confirm', confirmBody, { kv });
+  assert.equal(r.data.ok, true);
 });
 
 // ---------- 환불 ----------
