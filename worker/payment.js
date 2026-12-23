@@ -102,16 +102,22 @@ async function parseLicenseToken(token, signingKey) {
 // ---------- 토스 승인 ----------
 
 async function confirmWithToss({ paymentKey, orderId, amount }, secretKey) {
-  const res = await fetch(TOSS_CONFIRM_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': 'Basic ' + btoa(secretKey + ':'),
-      'Content-Type': 'application/json',
-      'Idempotency-Key': crypto.randomUUID()   // 네트워크 재시도 시 이중 승인 방지
-    },
-    body: JSON.stringify({ paymentKey, orderId, amount })
-  });
-  const text = await res.text();
+  let res, text;
+  try {
+    res = await fetch(TOSS_CONFIRM_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Basic ' + btoa(secretKey + ':'),
+        'Content-Type': 'application/json',
+        'Idempotency-Key': crypto.randomUUID()   // 네트워크 재시도 시 이중 승인 방지
+      },
+      body: JSON.stringify({ paymentKey, orderId, amount })
+    });
+    text = await res.text();
+  } catch (e) {
+    // 응답 유실 — 승인됐을 수도 있으므로 호출부가 주문 조회로 확인해야 함
+    return { ok: false, status: 502, code: 'TOSS_UNREACHABLE', message: '결제사 통신 오류' };
+  }
   let data;
   try { data = JSON.parse(text); } catch (e) { data = { message: text.substring(0, 200) }; }
   if (!res.ok) {
@@ -121,13 +127,51 @@ async function confirmWithToss({ paymentKey, orderId, amount }, secretKey) {
   return { ok: true, data };
 }
 
-// 주문번호로 결제 조회 — 승인 응답 유실 후 재시도 복구용 (BUG 1 대응)
+// 주문번호로 결제 조회 — "실제로 결제됐는가"의 최종 근거.
+// known=false : 조회 자체가 실패해 결제 여부를 모름. "결제 없음"(known=true, payment=null)과 반드시 구분.
 async function fetchPaymentByOrderId(orderId, secretKey) {
-  const res = await fetch('https://api.tosspayments.com/v1/payments/orders/' + encodeURIComponent(orderId), {
-    headers: { 'Authorization': 'Basic ' + btoa(secretKey + ':') }
-  });
-  if (!res.ok) return null;
-  try { return await res.json(); } catch (e) { return null; }
+  try {
+    const res = await fetch('https://api.tosspayments.com/v1/payments/orders/' + encodeURIComponent(orderId), {
+      headers: { 'Authorization': 'Basic ' + btoa(secretKey + ':') }
+    });
+    if (res.status === 404) return { known: true, payment: null };
+    if (!res.ok) return { known: false, payment: null };
+    return { known: true, payment: await res.json() };
+  } catch (e) {
+    return { known: false, payment: null };
+  }
+}
+
+const isPaid = (payment, plan) =>
+  !!payment && payment.status === 'DONE' && payment.totalAmount === plan.amount;
+
+// 4xx로 오지만 나중에 결과가 바뀔 수 있는 토스 승인 에러 (https://docs.tosspayments.com/reference/error-codes)
+const RETRYABLE_CODES = ['PROVIDER_ERROR', 'ALREADY_PROCESSING_REQUEST', 'ALREADY_PROCESSED_PAYMENT'];
+
+// 승인 실패 후 다시 시도할 가치가 있는가. true면 클라이언트는 결제 기록을 버리면 안 됨.
+function isRetryable(result, lookup) {
+  if (!lookup.known) return true;   // 결제됐는지 모름 → 버리면 안 됨
+  const status = lookup.payment && lookup.payment.status;
+  if (status && status !== 'READY' && status !== 'IN_PROGRESS') return false;   // 만료·거절·취소로 확정
+  return result.status >= 500 || RETRYABLE_CODES.includes(result.code);
+}
+
+// 결제 완료 건 → 주문 기록 저장. 저장이 실패해도 발급은 막지 않음
+// (기록이 없으면 /confirm 재시도·/restore가 토스 조회로 다시 채움)
+async function recordPaidOrder(payment, orderId, planCode, env) {
+  // approvedAt은 토스 승인 시각 기준 — 늦게 복구돼도 이용 기간이 다시 시작되지 않게
+  const approvedAt = Date.parse(payment.approvedAt) || Date.now();
+  const record = {
+    orderId, paymentKey: payment.paymentKey, plan: planCode, amount: PLANS[planCode].amount,
+    approvedAt, expiresAt: approvedAt + PLANS[planCode].days * 86400000, status: 'DONE',
+    method: payment.method || '', receiptUrl: (payment.receipt && payment.receipt.url) || ''
+  };
+  try {
+    await env.LICENSES.put('order:' + orderId, JSON.stringify(record));
+  } catch (e) {
+    console.error('[payment] KV 저장 실패 — 발급은 계속:', orderId, e);
+  }
+  return record;
 }
 
 // ---------- 핸들러 ----------
@@ -155,35 +199,31 @@ async function handleConfirm(body, env, cors) {
     return json({ ok: true, token, plan: existing.plan, expiresAt: existing.expiresAt, replayed: true }, 200, cors);
   }
 
+  // 환불 처리된 주문은 토스 상태와 관계없이 되살리지 않음
+  if (existing) {
+    return json({ ok: false, code: 'ORDER_REVOKED', message: '환불 처리된 주문입니다', retryable: false }, 403, cors);
+  }
+
   // 3) 토스 승인 API 호출
   const result = await confirmWithToss({ paymentKey, orderId, amount }, env.TOSS_SECRET_KEY);
   let payment = result.ok ? result.data : null;
 
-  // 3-1) 이미 승인된 결제 = 이전 시도의 응답이 유실된 재시도 (BUG 1 복구 경로).
+  // 3-1) 승인 실패 응답이어도 실제로는 결제됐을 수 있음 (응답 유실·토스 5xx·재시도).
   //      주문 조회로 상태·금액을 직접 검증한 뒤에만 정상 발급으로 전환.
-  if (!payment && result.code === 'ALREADY_PROCESSED_PAYMENT') {
-    const found = await fetchPaymentByOrderId(orderId, env.TOSS_SECRET_KEY);
-    if (found && found.status === 'DONE' && found.totalAmount === plan.amount) {
-      payment = found;
-    }
-  }
   if (!payment) {
-    return json({ ok: false, code: result.code, message: result.message }, result.status || 500, cors);
+    const lookup = await fetchPaymentByOrderId(orderId, env.TOSS_SECRET_KEY);
+    if (!isPaid(lookup.payment, plan)) {
+      return json({
+        ok: false, code: result.code, message: result.message, retryable: isRetryable(result, lookup)
+      }, result.status || 500, cors);
+    }
+    payment = lookup.payment;
   }
 
   // 4) 주문 기록 저장 → 라이선스 발급
-  // approvedAt은 토스 승인 시각 기준 — 복구 재시도여도 이용 기간이 다시 시작되지 않게
-  const approvedAt = Date.parse(payment.approvedAt) || Date.now();
-  const expiresAt = approvedAt + plan.days * 86400000;
-  const record = {
-    orderId, paymentKey: payment.paymentKey || paymentKey, plan: planCode, amount,
-    approvedAt, expiresAt, status: 'DONE',
-    method: payment.method || '', receiptUrl: (payment.receipt && payment.receipt.url) || ''
-  };
-  await env.LICENSES.put('order:' + orderId, JSON.stringify(record));
-
+  const record = await recordPaidOrder({ ...payment, paymentKey: payment.paymentKey || paymentKey }, orderId, planCode, env);
   const token = await issueLicenseToken(record, env.LICENSE_SIGNING_KEY);
-  return json({ ok: true, token, plan: planCode, expiresAt, receiptUrl: record.receiptUrl }, 200, cors);
+  return json({ ok: true, token, plan: planCode, expiresAt: record.expiresAt, receiptUrl: record.receiptUrl }, 200, cors);
 }
 
 // POST /verify { token } — 서명·만료·환불 회수 여부 확인
@@ -205,11 +245,17 @@ async function handleVerify(body, env, cors) {
 
 // POST /restore { orderId } — 주문번호(=라이선스 키)로 재발급. 랜덤 접미사라 추측 불가.
 async function handleRestore(body, env, cors) {
-  const orderId = body && body.orderId;
-  if (typeof orderId !== 'string' || !ORDER_ID_RE.test(orderId.trim())) {
-    return json({ ok: false, error: 'Invalid orderId' }, 400, cors);
+  const orderId = String((body && body.orderId) || '').trim();
+  const m = ORDER_ID_RE.exec(orderId);
+  if (!m) return json({ ok: false, error: 'Invalid orderId' }, 400, cors);
+
+  let record = await env.LICENSES.get('order:' + orderId, 'json');
+  if (!record) {
+    // 결제는 됐는데 기록이 없는 주문 — 토스에 직접 확인해 복구
+    const lookup = await fetchPaymentByOrderId(orderId, env.TOSS_SECRET_KEY);
+    if (!lookup.known) return json({ ok: false, error: 'Temporary error', retryable: true }, 503, cors);
+    if (isPaid(lookup.payment, PLANS[m[1]])) record = await recordPaidOrder(lookup.payment, orderId, m[1], env);
   }
-  const record = await env.LICENSES.get('order:' + orderId.trim(), 'json');
   if (!record || record.status !== 'DONE') {
     return json({ ok: false, error: 'Order not found' }, 404, cors);
   }
@@ -255,7 +301,7 @@ export default {
       return json({ ok: false, error: 'Not found' }, 404, cors);
     } catch (e) {
       console.error('[payment] unhandled:', e);
-      return json({ ok: false, error: 'Internal error' }, 500, cors);
+      return json({ ok: false, error: 'Internal error', retryable: true }, 500, cors);
     }
   }
 };

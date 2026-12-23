@@ -4558,6 +4558,14 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         return;
       }
 
+      // 확인이 안 끝난 결제가 있으면 새 결제창을 열지 않음 — 이중 결제·이전 주문 유실 방지
+      const unsettled = readPaidPending();
+      if (unsettled) {
+        showToast('💳 이전 결제를 먼저 확인하고 있어요...');
+        if (await confirmPending(unsettled) === 'pending') showPaymentIssue('pending', unsettled.orderId);
+        return;
+      }
+
       const orderId = genOrderId(planCode);
       // 리다이렉트로 페이지가 새로 뜨므로, 돌아왔을 때 대조할 주문 정보를 보관
       localStorage.setItem('__pendingPayment', JSON.stringify({
@@ -4581,13 +4589,32 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           card: { useEscrow: false, flowMode: 'DEFAULT', useCardPoint: false, useAppCardOnly: false }
         });
       } catch (e) {
-        // 사용자가 결제창을 닫은 경우 등 — 조용히 정리
-        localStorage.removeItem('__pendingPayment');
+        // 사용자가 결제창을 닫은 경우 등 — 조용히 정리 (그 사이 다른 탭이 결제를 마쳤다면 그 기록은 유지)
+        if (!readPaidPending()) localStorage.removeItem('__pendingPayment');
         if (e && e.code !== 'USER_CANCEL') showToast('결제 요청 실패: ' + (e.message || '알 수 없는 오류'));
       }
     }
 
-    // 라이선스 적용 — confirm/restore 성공 응답 공용
+    // 이용권 사본 — state와 따로 보관. 옛 state를 든 다른 탭이 덮어쓰거나 저장 공간이 부족해도 이용권이 남게 함
+    const LICENSE_STORAGE = 'smartcon_license';
+    function storeLicenseCopy(lic) {
+      try {
+        localStorage.setItem(LICENSE_STORAGE, JSON.stringify(lic));
+        return true;
+      } catch (e) { return false; }
+    }
+    // 부팅 시 1회 — state에서 이용권이 빠졌거나 더 짧으면 사본으로 되돌림
+    function recoverLicenseFromCopy() {
+      try {
+        const copy = JSON.parse(localStorage.getItem(LICENSE_STORAGE) || 'null');
+        const cur = state.profile.__license;
+        if (!copy || !(copy.exp > Date.now()) || (cur && cur.exp >= copy.exp)) return;
+        state.profile.__license = copy;
+        save();
+      } catch (e) { console.warn('license copy unreadable:', e); }
+    }
+
+    // 라이선스 적용 — confirm/restore 성공 응답 공용. 반환: 기기에 저장됐는지
     function applyLicense(res, orderId) {
       state.profile.__license = {
         token: res.token, plan: res.plan, exp: res.expiresAt, oid: orderId
@@ -4596,11 +4623,22 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       state.profile.__proTrial = false;
       delete state.profile.__trialStart;
       delete state.profile.__trialCycle;
-      save();
+      const copied = storeLicenseCopy(state.profile.__license);
+      return save() || copied;
     }
 
-    // 승인 확정 시도 — 성공 리다이렉트 직후와 부팅 자동 재시도가 공용 (승인 응답 유실 자가치유)
-    async function confirmPending(job) {
+    // 결제 인증까지 마쳤지만 결과가 확정되지 않은 주문. 카드가 청구됐을 수 있으므로
+    // 서버가 "확정 거절"이라고 답하기 전에는 절대 지우지 않는다.
+    // (paymentKey가 없으면 결제창만 열었다 닫은 것 — 청구될 수 없음)
+    function readPaidPending() {
+      try {
+        const job = JSON.parse(localStorage.getItem('__pendingPayment') || 'null');
+        return job && job.paymentKey ? job : null;
+      } catch (e) { return null; }
+    }
+
+    // 승인 요청 1회 — 통신 끊김·서버 오류는 결제 여부를 모르는 상태이므로 retryable
+    async function requestConfirm(job) {
       try {
         const res = await fetch(PAY_WORKER_URL + '/confirm', {
           method: 'POST',
@@ -4608,26 +4646,54 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           body: JSON.stringify({ paymentKey: job.paymentKey, orderId: job.orderId, amount: job.amount })
         });
         const data = await res.json();
-        if (data.ok) {
-          localStorage.removeItem('__pendingPayment');
-          applyLicense(data, job.orderId);
-          showPurchaseReceipt(job.orderId, data);
-          return;
-        }
-        // 응답은 받았으나 확정 거절 — 재시도해도 같은 결과이므로 종료. 주문번호는 CS 대비 안내
-        localStorage.removeItem('__pendingPayment');
-        showToast('❌ 승인 실패: ' + (data.message || data.error || '알 수 없는 오류') + '\n주문번호를 보관하세요: ' + job.orderId);
+        if (data.ok) return data;
+        // 서버가 명시한 판정이 우선, 없으면(서버 설정 오류 등) 5xx만 재시도
+        return { ...data, retryable: typeof data.retryable === 'boolean' ? data.retryable : res.status >= 500 };
       } catch (e) {
-        // 통신 실패 — 결제는 됐을 수 있으므로 job 유지, 다음 부팅에서 자동 재시도 (워커 멱등이라 안전)
-        job.attempts = (job.attempts || 0) + 1;
-        if (job.attempts >= 15) {
-          localStorage.removeItem('__pendingPayment');
-          showToast('⚠️ 승인 복구 실패 — 주문번호를 보관 후 문의해주세요: ' + job.orderId);
-          return;
-        }
-        localStorage.setItem('__pendingPayment', JSON.stringify(job));
-        showToast('⚠️ 승인 통신 실패 — 네트워크 연결 후 앱을 다시 열면 자동 재시도됩니다.');
+        return { ok: false, retryable: true };
       }
+    }
+
+    // 승인 확정 시도 — 결제 복귀 직후·부팅 재시도·재구매 직전이 공용 (워커 멱등이라 반복해도 안전)
+    // 반환: 'done' 발급 완료 | 'rejected' 확정 거절 | 'pending' 아직 모름(기록 유지, 안내는 호출부)
+    async function confirmPending(job) {
+      let data = await requestConfirm(job);
+      for (const delay of [2000, 5000]) {
+        if (!data.retryable) break;
+        await new Promise(r => setTimeout(r, delay));
+        data = await requestConfirm(job);
+      }
+      if (data.retryable) return 'pending';
+      if (data.ok) {
+        // 이용권이 저장된 뒤에만 결제 기록을 지움 — 저장 실패 시 다음 실행에서 다시 발급
+        if (applyLicense(data, job.orderId)) localStorage.removeItem('__pendingPayment');
+        showPurchaseReceipt(job.orderId, data);
+        return 'done';
+      }
+      localStorage.removeItem('__pendingPayment');
+      showPaymentIssue('rejected', job.orderId, data.message || data.error);
+      return 'rejected';
+    }
+
+    // 결제 문제 안내 — 토스트는 2.5초면 사라져 주문번호를 적을 수 없으므로 모달로 표시
+    function showPaymentIssue(kind, orderId, reason) {
+      const pending = kind === 'pending';
+      document.getElementById('modalContent').innerHTML = `
+        <div class="modal-handle"></div>
+        <div class="modal-title">${pending ? '⏳ 결제 확인이 늦어지고 있어요' : '❌ 결제가 승인되지 않았어요'}</div>
+        <p style="color:var(--muted); font-size:13px; line-height:1.7; margin-bottom:14px;">
+          ${pending
+            ? '결제 기록은 안전하게 보관했습니다. <b style="color:var(--text);">다시 결제하지 마세요.</b><br>잠시 후 인터넷에 연결된 상태로 앱을 다시 열면 자동으로 확인합니다.'
+            : `${escapeHtml(reason || '알 수 없는 오류')}<br>카드 청구 알림을 받았다면 아래 주문번호로 고객센터에 문의해주세요.`}
+        </p>
+        <div style="background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:14px; margin-bottom:14px;">
+          <div style="font-size:12px; color:var(--accent); font-weight:700; margin-bottom:6px;">🔑 주문번호</div>
+          <div style="font-family:monospace; font-size:12px; word-break:break-all; color:var(--text);">${escapeHtml(orderId)}</div>
+          ${pending ? '<div style="font-size:11px; color:var(--muted); margin-top:8px; line-height:1.5;">프로필 → "구매 복원"에 이 번호를 입력해도 확인할 수 있어요.</div>' : ''}
+        </div>
+        <button class="btn btn-primary" onclick="closeModal()">확인</button>
+      `;
+      openModal();
     }
 
     // 결제 리다이렉트 복귀 처리 — 앱 부팅 시(state load 직후) 1회 호출
@@ -4652,8 +4718,10 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
       if (!flag) {
         // 쿼리 없음 — 이전 세션에서 승인이 끊긴 작업이 있으면 자동 복구
-        // paymentKey가 있다 = 성공 리다이렉트까지는 왔다는 증거. 없으면 결제창 이탈이므로 무시
-        if (pending && pending.paymentKey) await confirmPending(pending);
+        const unsettled = readPaidPending();
+        if (unsettled && await confirmPending(unsettled) === 'pending') {
+          showToast('⏳ 이전 결제를 아직 확인하지 못했어요 — 인터넷 연결 후 앱을 다시 열어주세요');
+        }
         return;
       }
 
@@ -4661,7 +4729,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
       if (flag === 'fail') {
         history.replaceState(null, '', cleanUrl);
-        localStorage.removeItem('__pendingPayment');
+        if (!readPaidPending()) localStorage.removeItem('__pendingPayment');
         const msg = params.get('message') || '결제가 취소되었거나 실패했습니다';
         showToast('❌ ' + msg);
         return;
@@ -4676,19 +4744,19 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       if (!paymentKey || !orderId || !amount ||
           (pending && (pending.orderId !== orderId || pending.amount !== amount))) {
         history.replaceState(null, '', cleanUrl);
-        localStorage.removeItem('__pendingPayment');
+        if (!readPaidPending()) localStorage.removeItem('__pendingPayment');
         showToast('⚠️ 결제 정보가 일치하지 않습니다. 카드 청구 여부를 확인해주세요.');
         return;
       }
 
       // 승인에 필요한 전부(paymentKey 포함)를 URL 정리 전에 저장 —
       // 새로고침·SW 자동 리로드로 승인이 끊겨도 부팅 재시도로 이어짐
-      const job = { orderId, paymentKey, amount, attempts: 0, ts: Date.now() };
+      const job = { orderId, paymentKey, amount, ts: Date.now() };
       localStorage.setItem('__pendingPayment', JSON.stringify(job));
       history.replaceState(null, '', cleanUrl);
 
       showToast('💳 결제 승인 중...');
-      await confirmPending(job);
+      if (await confirmPending(job) === 'pending') showPaymentIssue('pending', orderId);
     }
 
     // 구매 완료 안내 모달 — 주문번호 보관 안내 (기기 변경 시 복원 키)
@@ -4729,7 +4797,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         const data = await res.json();
         if (!data.ok) {
           showToast('❌ 복원 실패: ' + (data.error === 'Order not found' ? '주문을 찾을 수 없습니다' :
-                     data.error === 'License expired' ? '만료된 이용권입니다' : data.error));
+                     data.error === 'License expired' ? '만료된 이용권입니다' :
+                     data.retryable ? '서버가 잠시 불안정해요. 잠시 후 다시 시도해주세요' : data.error));
           return;
         }
         applyLicense(data, orderId.trim());
@@ -4759,6 +4828,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           localStorage.setItem('__licVerifiedAt', String(Date.now()));
           if (data.active === false && data.reason === 'revoked') {
             delete state.profile.__license;   // 환불된 이용권 회수
+            localStorage.removeItem(LICENSE_STORAGE);
             save();
             showToast('환불 처리된 이용권입니다 — Pro가 해제되었습니다');
           }
@@ -11119,6 +11189,7 @@ JSON 형식:
         // GDPR: 사용자 데이터 모두 영구 삭제
         localStorage.removeItem(SKEY);
         localStorage.removeItem(API_KEY_STORAGE);   // 별도 저장소의 API 키도 함께 제거
+        localStorage.removeItem(LICENSE_STORAGE);   // 이용권 사본도 제거 (주문번호로 복원 가능)
         // IndexedDB
         const db = await idbOpen();
         const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -12152,6 +12223,7 @@ JSON 형식:
         document.getElementById('onboarding').style.display = 'flex';
       } else {
         document.getElementById('onboarding').style.display = 'none';
+        recoverLicenseFromCopy();
         renderAll();
         // 결제 복귀·승인 유실 복구 + 환불 회수 반영 (fire-and-forget — 렌더를 막지 않음)
         handlePaymentReturn();
