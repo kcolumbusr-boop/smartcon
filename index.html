@@ -4687,7 +4687,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     function tryStartTrial(cycle) {
       if (!state.profile) { showToast('프로필을 먼저 만들어주세요'); return false; }
       if (state.profile.__trialUsed) {
-        showToast('이미 무료 체험을 사용했어요 💎 Pro 구독으로 계속 이용하세요');
+        showToast(purchaseOpen() ? '이미 무료 체험을 사용했어요 💎 Pro 구독으로 계속 이용하세요'
+          : '이미 무료 체험을 사용했어요 · 이용권 판매는 준비 중이에요');
         return false;
       }
       state.profile.__proTrial = true;
@@ -4703,6 +4704,17 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     const PAY_WORKER_URL = 'https://smartcon-payment.kcolumbusr.workers.dev';   // 결제 워커 (2026-08-26 배포)
     const TOSS_CLIENT_KEY = 'test_ck_0RnYX2w532YWzvbZOmdN8NeyqApQ';   // 공개용 클라이언트 키 (라이브 전환 시 live_ck_로 교체)
     const PAY_PLAN_CODE = { monthly: 'M30', yearly: 'Y365' };
+
+    // 이용권 판매 여부 — 테스트 키로는 실제 돈이 오가지 않으므로 손님이 쓰는 주소에서는 판매를 닫음.
+    // 라이브 키(live_)로 바꾸면 자동으로 열림. 개발용 주소는 결제 시험을 위해 항상 열어 둠
+    function purchaseOpen(host = location.hostname) {
+      return TOSS_CLIENT_KEY.startsWith('live_') || ['localhost', '127.0.0.1'].includes(host);
+    }
+
+    // 무료 체험을 아직 시작할 수 있는지 (최초 1회)
+    function canStartTrial() {
+      return !isProActive() && !(state.profile && state.profile.__trialUsed);
+    }
 
     // 아직 기간이 남은 구매 이용권 (체험은 제외). 없으면 null
     function activeLicense() {
@@ -4750,6 +4762,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     // 결제창 열기 — Pro 모달의 "바로 구매" 버튼에서 호출
     async function startProCheckout(cycle) {
+      if (!purchaseOpen()) { showToast('⏳ 이용권 판매는 아직 준비 중이에요'); return; }
       if (!PAY_WORKER_URL) { showToast('⏳ 결제 서버 준비 중입니다 — 곧 열립니다'); return; }
       const planCode = PAY_PLAN_CODE[cycle];
       const p = PRICING[cycle];
@@ -6120,6 +6133,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     function showProUpsell(title, description, onContinue) {
       const m = document.getElementById('modalContent');
+      const open = purchaseOpen();
+      const canTrial = open || canStartTrial();   // 판매가 닫혔고 체험도 썼으면 시작할 방법이 없음
       m.innerHTML = `
         <div class="modal-handle"></div>
         <div style="text-align:center; margin-bottom:16px;">
@@ -6151,12 +6166,13 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
               <span style="font-size:11px; color:var(--muted);">원/년 (31% ↓)</span>
             </div>
           </div>
-          <div style="font-size:10px; color:#6ee7b7; margin-top:6px;">🎁 첫 7일 무료 체험</div>
+          ${open ? '' : '<div style="font-size:11px; color:var(--muted); margin-top:6px;">예정 가격 · 이용권 판매는 준비 중이에요</div>'}
+          ${canTrial ? '<div style="font-size:10px; color:#6ee7b7; margin-top:6px;">🎁 첫 7일 무료 체험</div>' : ''}
         </div>
-        <button class="btn btn-primary" onclick="__startProFromUpsell()" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+        ${canTrial ? `<button class="btn btn-primary" onclick="__startProFromUpsell()" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
           💎 7일 무료 체험 시작
         </button>
-        <div style="height:8px"></div>
+        <div style="height:8px"></div>` : ''}
         <button class="btn btn-ghost" onclick="closeModal(); window.__pendingProAction=null;">나중에</button>
       `;
       // Pro 가입 경로가 끝나면 원래 시도했던 기능으로 자동 복귀
@@ -10302,13 +10318,18 @@ JSON 형식:
         } else if (proNow) {
           proCta.textContent = '✅ Pro 이용 중';
         } else if (trialNow) {
-          proCta.textContent = `🎁 체험 중 (D-${trialDaysLeft()}) · 이용권 구매`;
+          proCta.textContent = `🎁 체험 중 (D-${trialDaysLeft()})${purchaseOpen() ? ' · 이용권 구매' : ''}`;
         } else {
-          proCta.textContent = '💎 7일 무료 체험';
+          proCta.textContent = purchaseOpen() || canStartTrial() ? '💎 7일 무료 체험' : '⏳ 판매 준비 중';
         }
       }
+      const proNote = document.getElementById('proNote');
+      if (proNote) proNote.textContent = planNote(window.__selectedCycle || 'monthly');
       const trialNote = document.getElementById('trialNote');
-      if (trialNote) trialNote.style.display = proNow ? 'none' : '';
+      if (trialNote) {
+        trialNote.style.display = proNow ? 'none' : '';
+        trialNote.innerHTML = trialNoteHtml(trialNow);
+      }
       // Free 박스의 "현재 플랜" 표시 — Pro·체험 중엔 현재 플랜이 아님
       const freeBtn = document.getElementById('freePlanBtn');
       if (freeBtn) freeBtn.textContent = (proNow || trialNow) ? '무료 플랜' : '현재 플랜';
@@ -10423,10 +10444,10 @@ JSON 형식:
             <div style="font-size:13px; color:#fcd34d; font-weight:700; margin-bottom:6px;">🔒 Pro 전용 기능</div>
             <div style="font-size:11.5px; color:var(--muted); margin-bottom:10px; line-height:1.6;">
               복용약 카테고리 등록 후 음식·레시피와의 상호작용을 자동 경고합니다.<br>
-              7일 무료 체험으로 즉시 시작 가능.
+              ${purchaseOpen() || canStartTrial() ? '7일 무료 체험으로 즉시 시작 가능.' : '무료 체험이 끝났어요. 이용권 판매는 준비 중이에요.'}
             </div>
             <button class="btn btn-primary btn-small" onclick="openProSubscribe()" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
-              💎 Pro 시작
+              ${purchaseOpen() || canStartTrial() ? '💎 Pro 시작' : '💎 Pro 안내'}
             </button>
           </div>
         `;
@@ -10448,7 +10469,7 @@ JSON 형식:
     function toggleMedication(id) {
       if (!state.profile) return;
       if (!isProActive()) {
-        showToast('Pro 기능입니다 — 7일 무료 체험으로 시작 가능');
+        showToast(purchaseOpen() || canStartTrial() ? 'Pro 기능입니다 — 7일 무료 체험으로 시작 가능' : 'Pro 기능입니다 — 이용권 판매는 준비 중이에요');
         openProSubscribe();
         return;
       }
@@ -12060,19 +12081,73 @@ JSON 형식:
       yearly:  { price: 49000, days: 365, period: '년', unit: '원/365일', sub: '365일 이용권 · 2달 무료', note: '월 4,083원 상당 · 31% 할인' }
     };
 
+    // 가격 아래 한 줄 — 판매 전에는 할인·연장 대신 예정 가격임을 알림
+    function planNote(cycle) {
+      return purchaseOpen() ? PRICING[cycle].note : '예정 가격 · 판매 준비 중';
+    }
+
+    // 요금제 카드 아래 안내
+    function trialNoteHtml(inTrial) {
+      if (purchaseOpen()) return '🎁 <b>첫 7일 무료 체험</b> · 자동 결제 없음 · 계속 쓰려면 이용권 구매';
+      if (inTrial) return '🎁 체험이 끝나면 무료 플랜으로 돌아가요 · 이용권 판매는 준비 중';
+      if (canStartTrial()) return '🎁 <b>첫 7일 무료 체험</b> · 자동 결제 없음 · 이용권 판매는 준비 중';
+      return '무료 체험을 이미 사용했어요 · 이용권 판매는 준비 중';
+    }
+
     function switchPlanCycle(cycle) {
       const p = PRICING[cycle];
       document.getElementById('proPrice').textContent = p.price.toLocaleString();
       document.getElementById('proUnit').textContent = p.unit;
       document.getElementById('proSub').textContent = p.sub;
-      document.getElementById('proNote').textContent = p.note;
+      document.getElementById('proNote').textContent = planNote(cycle);
       document.getElementById('tabMonthly').classList.toggle('active', cycle === 'monthly');
       document.getElementById('tabYearly').classList.toggle('active', cycle === 'yearly');
       window.__selectedCycle = cycle;
     }
 
+    // 판매 준비 중일 때의 Pro 안내 창 — 가격은 예정가로만 보이고 체험만 시작할 수 있음
+    function openProPreview(cycle) {
+      const p = PRICING[cycle];
+      const current = activeLicense();
+      const canTrial = canStartTrial();
+      const status = current ? `이용권 이용 중 · ${new Date(current.exp).toLocaleDateString('ko-KR')}까지`
+        : isProActive() ? `무료 체험 중 · ${trialDaysLeft()}일 남음`
+        : canTrial ? '7일 무료 체험 · 자동 결제 없음'
+        : '무료 체험을 이미 사용했어요';
+      document.getElementById('modalContent').innerHTML = `
+        <div class="modal-handle"></div>
+        <div style="text-align:center; margin-bottom:16px;">
+          <div style="font-size:48px;">💎</div>
+          <div class="modal-title" style="margin:8px 0 0;">SmartCon Pro</div>
+          <div style="color:var(--muted); font-size:13px; margin-top:4px;">${status}</div>
+        </div>
+
+        <div style="background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.05); border-radius:12px; padding:14px; margin-bottom:14px;">
+          <div style="font-size:12px; color:var(--accent); font-weight:700; margin-bottom:10px;">✨ Pro 전용 기능</div>
+          <div style="font-size:13px; line-height:2; color:var(--text);">
+            ✓ 📷 <b style="color:#fcd34d;">무제한</b> 사진 AI 분석<br>
+            ✓ 🎤 음성 기록 (식단·장보기 다품목)<br>
+            ✓ 💊 복용약 상호작용 경고
+          </div>
+        </div>
+
+        <div style="background:rgba(59,130,246,.08); border-left:3px solid #3b82f6; border-radius:8px; padding:12px; font-size:12px; color:#93c5fd; margin-bottom:14px; line-height:1.6;">
+          ⏳ 이용권 판매는 <b>준비 중</b>이에요. 예정 가격은 ${p.price.toLocaleString()}${p.unit}입니다.
+          ${canTrial ? '<br>체험은 <b>자동 결제되지 않고</b>, 7일 뒤 무료 플랜으로 돌아가요.' : ''}
+        </div>
+
+        ${canTrial ? `<button class="btn btn-primary" onclick="startProTrial('${cycle}')" style="background:linear-gradient(135deg,#f59e0b,#d97706);">
+          🎁 7일 무료로 체험하기
+        </button>
+        <div style="height:8px"></div>` : ''}
+        <button class="btn btn-ghost" onclick="closeModal()">${canTrial ? '나중에' : '닫기'}</button>
+      `;
+      openModal();
+    }
+
     function openProSubscribe() {
       const cycle = window.__selectedCycle || 'monthly';
+      if (!purchaseOpen()) { openProPreview(cycle); return; }
       const p = PRICING[cycle];
       const current = activeLicense();
       const until = new Date((current ? current.exp : Date.now()) + p.days * 86400000).toLocaleDateString('ko-KR');
@@ -12135,7 +12210,7 @@ JSON 형식:
       if (!tryStartTrial(cycle)) return;   // 체험 1회 제한
       const badge = document.getElementById('currentPlanBadge');
       if (badge) { badge.textContent = '체험중'; badge.style.background = 'linear-gradient(135deg,#f59e0b,#d97706)'; badge.style.color = 'white'; }
-      showToast(`🎁 7일 무료 체험 시작! (${cycle === 'monthly' ? '월간' : '연간'} ${p.price.toLocaleString()}원)`);
+      showToast('🎁 7일 무료 체험 시작!' + (purchaseOpen() ? ` (${cycle === 'monthly' ? '월간' : '연간'} ${p.price.toLocaleString()}원)` : ''));
 
       // 체험 시작 직전에 사용자가 시도하던 Pro 기능이 있다면 바로 이어서 실행
       if (typeof window.__pendingProAction === 'function') {
@@ -12231,6 +12306,7 @@ JSON 형식:
 
           <h4 class="terms-h4">제7조 (요금제)</h4>
           <p class="terms-p">
+            ${purchaseOpen() ? '' : '※ 이용권은 <b>판매 준비 중</b>이며, 아래 금액은 예정 가격입니다.<br>'}
             ① <b>Free 플랜</b>: 영구 무료<br>
             　• 일일 사진 분석 ${FREE_DAILY_PHOTO_LIMIT}회<br>
             　• 장보기 리스트 무제한<br>
