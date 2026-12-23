@@ -1266,8 +1266,9 @@
       </div>
     </div>
 
-    <!-- 쿠팡 파트너스 워커 (선택) — 검색을 추적 단축 URL로 전환하여 수익 공유 활성 -->
-    <div class="card">
+    <!-- 쿠팡 파트너스 워커 (선택) — 검색을 추적 단축 URL로 전환하여 수익 공유 활성.
+         손님에게는 필요 없는 운영자용 설정 — 이미 연결한 기기에서만 표시 (updatePartnerDisclosure) -->
+    <div class="card" id="coupangWorkerCard" hidden>
       <div class="card-title">🔗 쿠팡 파트너스 워커 (선택)</div>
       <div class="list-item" onclick="openCoupangWorkerInput()" style="cursor:pointer;">
         <div class="list-icon">🛍</div>
@@ -8514,9 +8515,12 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
       showToast('URL 삭제됨 (일반 검색으로 전환)');
     }
 
-    // 수수료 안내는 추적 링크를 쓸 때만 — 연결 전에는 받는 수수료가 없으므로 숨김
+    // 수수료 안내와 설정 칸은 추적 링크를 쓸 때만 — 연결 전에는 받는 수수료가 없으므로 숨김
+    // (설정 칸은 연결한 기기에서 해제할 수 있어야 하므로 남겨 둠)
     function updatePartnerDisclosure() {
-      document.getElementById('partnerDisclosure').hidden = !(state.settings && state.settings.coupangWorkerUrl);
+      const linked = !!(state.settings && state.settings.coupangWorkerUrl);
+      document.getElementById('partnerDisclosure').hidden = !linked;
+      document.getElementById('coupangWorkerCard').hidden = !linked;
     }
 
     function updateCoupangWorkerStatus() {
