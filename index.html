@@ -3868,6 +3868,30 @@
       { when: t => t.c > 70 && t.fiber < 5, type: 'avoid', label: '단순당 추가 섭취', reason: '혈당 급상승 위험', src: 'KDA 2023' }
     ];
 
+    // ============== GEMINI 모델·키 설정 (모델이 바뀌면 이 블록만 수정) ==============
+    // 구글 모델 종료 일정: https://aistudio.google.com/docs/deprecations
+    const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite';   // 빠르고 저렴 — 기본
+    const GEMINI_PRECISE_MODEL = 'gemini-4-hydrogen';       // 어려운 사진용 + 예비
+
+    // 2026-05-28 이후 AI Studio 새 키는 'AQ.'로 시작, 그 전 키는 'AIza'
+    const GEMINI_KEY_PREFIXES = ['AIza', 'AQ.'];
+    const isGeminiKey = (k) => typeof k === 'string' && GEMINI_KEY_PREFIXES.some(p => k.startsWith(p));
+
+    // 저장된 값이 종료·제한된 옛 모델이면 지금 쓰는 모델로 바꿔서 돌려줌
+    function resolveGeminiModel(saved) {
+      if (saved === GEMINI_DEFAULT_MODEL || saved === GEMINI_PRECISE_MODEL) return saved;
+      return saved === 'gemini-2.5-pro' ? GEMINI_PRECISE_MODEL : GEMINI_DEFAULT_MODEL;
+    }
+    const currentGeminiModel = () => resolveGeminiModel(state.settings && state.settings.model);
+    const geminiFallbackModel = (primary) =>
+      primary === GEMINI_DEFAULT_MODEL ? GEMINI_PRECISE_MODEL : GEMINI_DEFAULT_MODEL;
+
+    // temperature는 새 모델에서 폐기됨. Hydrogen은 기본 사고 수준이 high라 느려서 low로 고정
+    const geminiGenerationConfig = (model) => ({
+      responseMimeType: 'application/json',
+      ...(model === GEMINI_PRECISE_MODEL ? { thinkingConfig: { thinkingLevel: 'low' } } : {})
+    });
+
     // ============== STATE ==============
     let state = {
       profile: null,
@@ -3877,7 +3901,7 @@
       health: [],
       recipes: [],
       favorites: [],
-      settings: { notifications: false, apiKey: '', model: 'gemini-2.5-flash-lite', language: 'ko', coupangWorkerUrl: '' }
+      settings: { notifications: false, apiKey: '', model: GEMINI_DEFAULT_MODEL, language: 'ko', coupangWorkerUrl: '' }
     };
 
     // ============== GEMINI VISION API ==============
@@ -3931,7 +3955,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
       const body = {
         contents: [{ parts }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+        generationConfig: geminiGenerationConfig(model)
       };
 
       const controller = new AbortController();
@@ -3958,7 +3982,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         const retryable = res.status === 429 || res.status >= 500;
         let detailMsg = '';
         if (res.status === 400) detailMsg = ' (이미지 포맷·크기 확인)';
-        else if (res.status === 401 || res.status === 403) detailMsg = ' (API 키 확인)';
+        else if (res.status === 401 || res.status === 403) detailMsg = ' (API 키 확인 · 방금 만든 키는 1분 뒤 다시 시도)';
         else if (res.status === 429) detailMsg = ' (요청 한도 초과)';
         else if (res.status === 503) detailMsg = ' (Gemini 일시 과부하)';
         else if (res.status >= 500) detailMsg = ' (Gemini 서버 오류)';
@@ -3990,10 +4014,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     // 공개 함수 — 지수 백오프 재시도 + 모델 폴백 (냉장고 스캔과 동일 전략)
     // images: [{ base64, mimeType }] 또는 단일 base64 문자열 (역호환)
     async function analyzeWithGemini(images, apiKey, model, mimeType) {
-      const primaryModel = model || 'gemini-2.5-flash-lite';
-      const fallbackModel = primaryModel.includes('flash-lite') ? 'gemini-2.0-flash'
-                          : primaryModel.includes('2.5-flash')  ? 'gemini-2.5-flash-lite'
-                          : 'gemini-2.0-flash';
+      const primaryModel = resolveGeminiModel(model);
+      const fallbackModel = geminiFallbackModel(primaryModel);
       const delays = [1000, 2000, 4000];
       let lastErr;
 
@@ -4016,8 +4038,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         }
       }
 
-      // 2차: 더 가벼운 모델로 폴백
-      if (lastErr && lastErr.retryable && fallbackModel !== primaryModel) {
+      // 2차: 예비 모델로 폴백 (과부하·한도 초과, 또는 모델 종료 404)
+      if (lastErr && (lastErr.retryable || lastErr.status === 404) && fallbackModel !== primaryModel) {
         try {
           progress(`🔄 ${fallbackModel.replace('gemini-','')}로 전환 중…`);
           console.log('[food fallback]', primaryModel, '→', fallbackModel);
@@ -4789,10 +4811,10 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     function renderCameraScreen() {
       const banner = document.getElementById('aiStatusBanner');
       if (!banner) return;
-      const hasKey = state.settings.apiKey && state.settings.apiKey.startsWith('AIza');
+      const hasKey = isGeminiKey(state.settings.apiKey);
       if (hasKey) {
         banner.innerHTML = `<div style="padding:10px 12px; background:rgba(16,185,129,.15); border:1px solid rgba(16,185,129,.3); border-radius:12px; font-size:12px; color:#6ee7b7;">
-          ✨ Gemini ${state.settings.model} 연결됨 — 진짜 AI로 분석합니다
+          ✨ Gemini ${currentGeminiModel()} 연결됨 — 진짜 AI로 분석합니다
         </div>`;
       } else {
         banner.innerHTML = `<div style="padding:10px 12px; background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.3); border-radius:12px; font-size:12px; color:#fcd34d;">
@@ -5592,8 +5614,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       `;
 
       const apiKey = state.settings.apiKey;
-      const model = state.settings.model || 'gemini-2.5-flash-lite';
-      const hasKey = apiKey && apiKey.startsWith('AIza');
+      const model = currentGeminiModel();
+      const hasKey = isGeminiKey(apiKey);
 
       // 음성 결과 캐시 조회 (AI 모드만, 정확히 같은 문장 재분석 시 즉시 표시)
       let voiceHashKey = null;
@@ -5696,7 +5718,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 }`;
       const body = {
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+        generationConfig: geminiGenerationConfig(model)
       };
 
       const controller = new AbortController();
@@ -5747,10 +5769,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     // 공개 함수 — 지수 백오프 재시도 + 모델 폴백 (음식 사진 분석과 동일 전략)
     async function parseVoiceWithGemini(text, apiKey, model) {
-      const primaryModel = model || 'gemini-2.5-flash-lite';
-      const fallbackModel = primaryModel.includes('flash-lite') ? 'gemini-2.5-flash'
-                          : primaryModel.includes('2.5-flash')  ? 'gemini-2.5-flash-lite'
-                          : 'gemini-2.0-flash';
+      const primaryModel = resolveGeminiModel(model);
+      const fallbackModel = geminiFallbackModel(primaryModel);
       const delays = [800, 1600, 3200];
       let lastErr;
 
@@ -5772,8 +5792,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         }
       }
 
-      // 2차: 더 정확한 모델로 폴백 (lite → flash, 빈 items 케이스도 이쪽으로 흐름)
-      if (lastErr && (lastErr.retryable || lastErr.emptyItems) && fallbackModel !== primaryModel) {
+      // 2차: 예비 모델로 폴백 (빈 items 케이스도 이쪽으로 흐름)
+      if (lastErr && (lastErr.retryable || lastErr.status === 404 || lastErr.emptyItems) && fallbackModel !== primaryModel) {
         try {
           progress(`🔄 ${fallbackModel.replace('gemini-', '')}로 전환 중...`);
           console.log('[voice fallback]', primaryModel, '→', fallbackModel);
@@ -5879,8 +5899,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     async function analyzePhoto(input) {
       const result = document.getElementById('analysisResult');
       const apiKey = state.settings.apiKey;
-      const model = state.settings.model || 'gemini-2.5-flash-lite';
-      const hasKey = apiKey && apiKey.startsWith('AIza');
+      const model = currentGeminiModel();
+      const hasKey = isGeminiKey(apiKey);
 
       // 무료 플랜 일일 사진 분석 한도 — 새 사진 추가 시에만 카운트 (재분석은 무료, Pro는 무제한)
       if (!isProActive() && typeof input === 'string' && input.startsWith('data:')) {
@@ -6856,7 +6876,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const goal = state.profile.goal;
       const pairings = getPairings(items, t);
       const bgPeak = goal === 'diabetes' ? predictBG(t) : null;
-      const hasKey = state.settings.apiKey && state.settings.apiKey.startsWith('AIza');
+      const hasKey = isGeminiKey(state.settings.apiKey);
 
       // 종합 판정 + 영양값 검증
       const verdict = buildVerdict(t, scores, items, goal);
@@ -7404,7 +7424,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
     // 현재 추가된 이미지에 따라 모달을 다시 그림
     function renderScanModal() {
-      const hasKey = state.settings.apiKey && state.settings.apiKey.startsWith('AIza');
+      const hasKey = isGeminiKey(state.settings.apiKey);
       const imgs = getScanImages();
       const m = document.getElementById('modalContent');
       const grid = imgs.length === 0 ? `
@@ -7434,7 +7454,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         </p>
         ${hasKey
           ? `<div style="background:rgba(16,185,129,.15); padding:10px; border-radius:10px; font-size:12px; color:#6ee7b7; margin-bottom:12px;">
-              ✨ Gemini ${state.settings.model || 'gemini-2.5-flash-lite'} Vision으로 실제 분석합니다 (1회 호출로 통합)
+              ✨ Gemini ${currentGeminiModel()} Vision으로 실제 분석합니다 (1회 호출로 통합)
             </div>`
           : `<div style="background:rgba(245,158,11,.15); padding:10px; border-radius:10px; font-size:12px; color:#fcd34d; margin-bottom:12px;">
               ⚠️ AI 미연결 — 모의 결과가 나옵니다. 프로필 → AI 연결에서 Gemini 키 등록하세요.
@@ -7510,8 +7530,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const imgs = getScanImages();
       if (imgs.length === 0) { showToast('사진을 먼저 추가하세요'); return; }
       const apiKey = state.settings.apiKey;
-      const model = state.settings.model || 'gemini-2.5-flash-lite';
-      const hasKey = apiKey && apiKey.startsWith('AIza');
+      const model = currentGeminiModel();
+      const hasKey = isGeminiKey(apiKey);
 
       // 진행 UI
       document.getElementById('modalContent').innerHTML = `
@@ -7722,7 +7742,7 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
 
       const body = {
         contents: [{ parts }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+        generationConfig: geminiGenerationConfig(model)
       };
 
       const controller = new AbortController();
@@ -7750,7 +7770,7 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
         const retryable = res.status === 429 || res.status >= 500;
         let detailMsg = '';
         if (res.status === 400) detailMsg = ' (이미지 포맷·크기 확인)';
-        else if (res.status === 401 || res.status === 403) detailMsg = ' (API 키 확인)';
+        else if (res.status === 401 || res.status === 403) detailMsg = ' (API 키 확인 · 방금 만든 키는 1분 뒤 다시 시도)';
         else if (res.status === 429) detailMsg = ' (요청 한도 초과)';
         else if (res.status === 503) detailMsg = ' (Gemini 일시 과부하)';
         else if (res.status >= 500) detailMsg = ' (Gemini 서버 오류)';
@@ -7781,13 +7801,11 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
 
     // 공개 함수 — 지수 백오프 재시도 + 모델 폴백
     // 1차: 기본 모델 (지수 백오프 3회: 1s → 2s → 4s)
-    // 2차: flash-lite(또는 2.0-flash) 폴백 1회
+    // 2차: 예비 모델 폴백 1회
     // images: [{ base64, mimeType }] 또는 단일 base64 문자열 (역호환)
     async function scanWithGemini(images, mimeType, apiKey, model) {
-      const primaryModel = model || 'gemini-2.5-flash-lite';
-      const fallbackModel = primaryModel.includes('flash-lite') ? 'gemini-2.0-flash'
-                          : primaryModel.includes('2.5-flash')  ? 'gemini-2.5-flash-lite'
-                          : 'gemini-2.0-flash';
+      const primaryModel = resolveGeminiModel(model);
+      const fallbackModel = geminiFallbackModel(primaryModel);
 
       const delays = [1000, 2000, 4000];
       let lastErr;
@@ -7811,8 +7829,8 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
         }
       }
 
-      // 2차: 폴백 모델 1회 (429/503 계속될 때)
-      if (lastErr && lastErr.retryable && fallbackModel !== primaryModel) {
+      // 2차: 폴백 모델 1회 (429/503 계속될 때, 또는 모델 종료 404)
+      if (lastErr && (lastErr.retryable || lastErr.status === 404) && fallbackModel !== primaryModel) {
         try {
           progress(`🔄 ${fallbackModel.replace('gemini-','')}로 전환 중…`);
           console.log('[scan fallback]', primaryModel, '→', fallbackModel);
@@ -8584,8 +8602,8 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
         </div>
       `;
       const apiKey = state.settings.apiKey;
-      const model = state.settings.model || 'gemini-2.5-flash-lite';
-      const hasKey = apiKey && apiKey.startsWith('AIza');
+      const model = currentGeminiModel();
+      const hasKey = isGeminiKey(apiKey);
 
       try {
         let items = [];
@@ -8606,7 +8624,7 @@ JSON 형식:
 }`;
           const body = {
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+            generationConfig: geminiGenerationConfig(model)
           };
           const res = await fetch(GEMINI_ENDPOINT(model), {
             method: 'POST',
@@ -9984,7 +10002,7 @@ JSON 형식:
       const ks = document.getElementById('apiKeyStatus');
       if (ks) {
         const k = state.settings.apiKey;
-        if (k && k.startsWith('AIza')) {
+        if (isGeminiKey(k)) {
           ks.innerHTML = `<span style="color:#34d399;">✓ 연결됨</span> · <span style="color:var(--muted); font-family:monospace; font-size:11px;">${k.substring(0,8)}...${k.substring(k.length-4)}</span>`;
         } else {
           ks.innerHTML = '<span style="color:#f87171;">● 미연결 (모의 모드)</span>';
@@ -10235,8 +10253,8 @@ JSON 형식:
       const live = document.getElementById('apiKeyLive');
       if (live) {
         const len = (v || '').length;
-        const ok = (v || '').trim().startsWith('AIza');
-        live.innerHTML = `감지된 길이: ${len}자 ${ok ? '<span style="color:#34d399;">✓ 올바른 형식</span>' : (len > 0 ? '<span style="color:#f87171;">✗ AIza로 시작해야 함</span>' : '')}`;
+        const ok = isGeminiKey((v || '').trim());
+        live.innerHTML = `감지된 길이: ${len}자 ${ok ? '<span style="color:#34d399;">✓ 올바른 형식</span>' : (len > 0 ? '<span style="color:#f87171;">✗ AQ. 또는 AIza로 시작해야 함</span>' : '')}`;
       }
     }
 
@@ -10274,14 +10292,12 @@ JSON 형식:
 
         <label>모델 선택 (속도 vs 정확도)</label>
         <select id="modelIn">
-          <option value="gemini-2.5-flash-lite" ${(state.settings.model||'gemini-2.5-flash-lite')==='gemini-2.5-flash-lite'?'selected':''}>⚡ Gemini 2.5 Flash Lite (가장 빠름·추천)</option>
-          <option value="gemini-2.5-flash" ${state.settings.model==='gemini-2.5-flash'?'selected':''}>Gemini 2.5 Flash (균형)</option>
-          <option value="gemini-2.0-flash" ${state.settings.model==='gemini-2.0-flash'?'selected':''}>Gemini 2.0 Flash (안정적)</option>
-          <option value="gemini-2.5-pro" ${state.settings.model==='gemini-2.5-pro'?'selected':''}>🎯 Gemini 2.5 Pro (가장 정확·느림)</option>
+          <option value="${GEMINI_DEFAULT_MODEL}" ${currentGeminiModel()===GEMINI_DEFAULT_MODEL?'selected':''}>⚡ Gemini 3.5 Flash-Lite (빠름·추천)</option>
+          <option value="${GEMINI_PRECISE_MODEL}" ${currentGeminiModel()===GEMINI_PRECISE_MODEL?'selected':''}>🎯 Gemini 4 Hydrogen (정밀·느림)</option>
         </select>
         <div style="font-size:11px; color:var(--muted); margin-top:4px; line-height:1.55;">
-          💡 <b>Flash Lite</b>가 1~3초로 가장 빠르며 일반 식사 사진은 충분히 정확합니다.
-          어려운 사진(다양한 음식 한 그릇 등)은 Flash나 Pro로 전환하세요. 실패 시 자동 폴백.
+          💡 평소에는 빠르고 저렴한 <b>Flash-Lite</b>를 쓰세요.
+          어려운 사진(다양한 음식 한 그릇 등)은 <b>Hydrogen</b>으로 전환하세요. 실패 시 자동 폴백.
         </div>
 
         <div style="height:8px"></div>
@@ -10294,7 +10310,7 @@ JSON 형식:
         </div>
 
         <label>API 키 직접 입력</label>
-        <textarea id="apiKeyIn" placeholder="AIzaSy... (길게 눌러서 붙여넣기)" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:monospace; font-size:12px; word-break:break-all; resize:none;" data-form-type="other" data-1p-ignore data-lpignore="true" oninput="onKeyChange(this.value)" onchange="onKeyChange(this.value)" onblur="onKeyChange(this.value)">${state.settings.apiKey || ''}</textarea>
+        <textarea id="apiKeyIn" placeholder="AQ.... 또는 AIza... (길게 눌러서 붙여넣기)" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:monospace; font-size:12px; word-break:break-all; resize:none;" data-form-type="other" data-1p-ignore data-lpignore="true" oninput="onKeyChange(this.value)" onchange="onKeyChange(this.value)" onblur="onKeyChange(this.value)">${state.settings.apiKey || ''}</textarea>
         <div id="apiKeyLive" style="font-size:11px; color:var(--muted); margin:-6px 0 10px 2px; font-family:monospace;">감지된 길이: ${(state.settings.apiKey || '').length}자</div>
         <button class="btn btn-ghost btn-small" onclick="manualSaveApiKey()">⌨️ 직접 입력한 키로 저장</button>
 
@@ -10345,19 +10361,19 @@ JSON 형식:
           return;
         }
         const key = text.replace(/[\s\u200B-\u200D\uFEFF\n\r\t]/g, '').trim();
-        if (!key.startsWith('AIza')) {
+        if (!isGeminiKey(key)) {
           showToast(`클립보드 내용이 API 키가 아니에요: "${key.substring(0,15)}..." (${key.length}자)`);
           return;
         }
         if (key.length < 30) {
-          showToast(`키 길이가 짧아요 (${key.length}자, 보통 39자)`);
+          showToast(`키 길이가 짧아요 (${key.length}자) — 키 전체를 복사했는지 확인해주세요`);
           return;
         }
         // Save directly
         if (!state.settings) state.settings = {};
         state.settings.apiKey = key;        // 메모리에만 유지
         const modelEl = document.getElementById('modelIn');
-        state.settings.model = modelEl ? modelEl.value : 'gemini-2.5-flash-lite';
+        state.settings.model = modelEl ? modelEl.value : GEMINI_DEFAULT_MODEL;
         persistApiKey(key);                 // API 키는 별도 저장 (state·IDB·백업에서 분리)
         save();
         await idbSave(stateForStorage());
@@ -10400,18 +10416,18 @@ JSON 형식:
       // Strip all whitespace, newlines, invisible chars
       let key = rawSource.replace(/[\s\u200B-\u200D\uFEFF\n\r\t]/g, '').trim();
       const modelEl = document.getElementById('modelIn');
-      const model = modelEl ? modelEl.value : 'gemini-2.5-flash-lite';
+      const model = modelEl ? modelEl.value : GEMINI_DEFAULT_MODEL;
 
       if (!key) {
         showToast(`키가 비어있음. 위의 "📋 클립보드에서 가져오기" 버튼을 사용해주세요.`);
         return;
       }
-      if (!key.startsWith('AIza')) {
-        showToast(`키 형식 오류: "${key.substring(0,10)}..." (AIza로 시작해야 함, 길이 ${key.length})`);
+      if (!isGeminiKey(key)) {
+        showToast(`키 형식 오류: "${key.substring(0,10)}..." (AQ. 또는 AIza로 시작해야 함, 길이 ${key.length})`);
         return;
       }
       if (key.length < 30) {
-        showToast(`키 길이가 너무 짧아요 (현재 ${key.length}자, 보통 39자)`);
+        showToast(`키 길이가 너무 짧아요 (현재 ${key.length}자) — 키 전체를 복사했는지 확인해주세요`);
         return;
       }
 
@@ -11113,7 +11129,7 @@ JSON 형식:
         state = {
           profile: null, meals: [], inventory: [], shopping: [],
           health: [], recipes: [], favorites: [],
-          settings: { notifications: false, apiKey: '', model: 'gemini-2.5-flash-lite', language: 'ko', coupangWorkerUrl: '' }
+          settings: { notifications: false, apiKey: '', model: GEMINI_DEFAULT_MODEL, language: 'ko', coupangWorkerUrl: '' }
         };
       } catch(e) { console.error(e); }
       closeModal();
