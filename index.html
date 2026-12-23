@@ -1011,6 +1011,8 @@
       🎤 음성으로 기록
       <span class="badge badge-pro" style="position:absolute; top:-8px; right:12px; font-size:9px;">PRO</span>
     </button>
+    <div style="height:8px"></div>
+    <button class="btn btn-ghost" onclick="openManualInput()">✍️ 이름으로 입력 (사진 없이)</button>
     <div id="voiceStatus" style="margin-top:8px;"></div>
 
     <div id="analysisResult"></div>
@@ -1045,10 +1047,10 @@
   <!-- SHOPPING -->
   <section class="screen" id="screen-shopping" aria-label="장보기 목록">
     <h2 style="font-size:22px; font-weight:800; margin-bottom:4px;" data-i18n="screen_shopping_title">🛒 장보기</h2>
-    <p style="color:var(--muted); font-size:13px; margin-bottom:16px;" data-i18n="screen_shopping_subtitle">재고 기반 자동 생성 · 원클릭 주문</p>
+    <p style="color:var(--muted); font-size:13px; margin-bottom:16px;" data-i18n="screen_shopping_subtitle">재고 기반 자동 생성 · 쇼핑몰 검색</p>
 
     <div class="btn-row" style="margin-bottom:8px;">
-      <button class="btn btn-primary" onclick="generateShoppingList()">✨ AI 자동 생성</button>
+      <button class="btn btn-primary" onclick="generateShoppingList()">✨ 자동 생성</button>
       <button class="btn btn-ghost" onclick="openShoppingAdd()">+ 추가</button>
     </div>
     <button class="btn btn-ghost" style="margin-bottom:12px; position:relative; border:1px dashed rgba(245,158,11,.4); background:rgba(245,158,11,.08);" onclick="startVoiceShopping()">
@@ -1064,17 +1066,13 @@
       </div>
       <ul class="check-list" id="shoppingList"></ul>
       <div class="divider"></div>
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div style="font-size:12px; color:var(--muted);">예상 총액</div>
-          <div style="font-size:20px; font-weight:800;" id="shopTotal">₩ 0</div>
-        </div>
-        <button class="btn btn-primary btn-small" onclick="orderNow()">주문하기</button>
-      </div>
+      <div style="font-size:12px; color:var(--muted);">예상 총액</div>
+      <div style="font-size:20px; font-weight:800;" id="shopTotal">₩ 0</div>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:2px;" id="shopTotalNote"></div>
     </div>
 
     <div class="card">
-      <div class="card-title">🏬 가격 비교</div>
+      <div class="card-title">🏬 쇼핑몰에서 찾기</div>
       <div id="priceCompare"></div>
     </div>
   </section>
@@ -1119,6 +1117,16 @@
     <div class="card">
       <div class="card-title">📈 주간 섭취 칼로리</div>
       <div class="chart-container" id="weekChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🥗 영양 리포트</div>
+      <div id="nutriReport"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🍽 지난 식사</div>
+      <div id="mealHistory"></div>
     </div>
 
     <div class="card">
@@ -1246,12 +1254,13 @@
         <div class="list-icon">✨</div>
         <div class="list-main">
           <div class="list-title">Gemini Vision API</div>
-          <div class="list-sub" id="apiKeyStatus">● 미연결 (모의 모드)</div>
+          <div class="list-sub" id="apiKeyStatus">● 미연결</div>
         </div>
         <div style="font-size:20px; color:var(--muted);">›</div>
       </div>
       <div style="margin-top:8px; padding:8px 10px; background:rgba(0,0,0,.2); border-radius:8px; font-size:10.5px; color:var(--muted); line-height:1.6;">
-        🔒 사진 자체는 어디에도 저장되지 않습니다. 동일 사진 재분석 시 즉시 결과를 제공하기 위해
+        🔒 사진은 이 앱과 회사 서버에 저장되지 않습니다. 분석할 때는 본인 Gemini 키로 Google에 전송되며, <b>무료 키</b>로 보낸 내용은 Google이 제품 개선에 쓰고 사람이 검토할 수 있습니다.
+        동일 사진 재분석 시 즉시 결과를 제공하기 위해
         <b>SHA-256 해시(64자 문자열)</b>만 키로 사용하고 분석 결과 JSON만 30일·100건 한도로 임시 보관합니다.
         <button class="btn btn-ghost btn-small" onclick="clearAnalysisCacheBtn()" style="margin-top:6px; padding:4px 10px; font-size:10.5px;">🧹 캐시 비우기</button>
       </div>
@@ -1389,7 +1398,7 @@
           <div class="plan-features">
             <div class="plan-feat">✓ 일일 사진 분석 <b><span class="freePhotoLimitNum">5</span>회</b></div>
             <div class="plan-feat">✓ 수동 기록 <b>무제한</b></div>
-            <div class="plan-feat">✓ 장보기 리스트 <b>30개</b></div>
+            <div class="plan-feat">✓ 장보기 리스트 <b>무제한</b></div>
             <div class="plan-feat">✓ BMI·칼로리 계산</div>
             <div class="plan-feat">✓ 데이터 내보내기</div>
             <div class="plan-feat plan-feat-off">✗ 음성 기록</div>
@@ -1660,7 +1669,7 @@
         screen_inventory_title: '🧊 냉장고',
         screen_inventory_subtitle: '재고를 한눈에, 만료는 미리',
         screen_shopping_title: '🛒 장보기',
-        screen_shopping_subtitle: '재고 기반 자동 생성 · 원클릭 주문',
+        screen_shopping_subtitle: '재고 기반 자동 생성 · 쇼핑몰 검색',
         screen_recipes_title: '👩‍🍳 레시피',
         screen_recipes_subtitle: '지금 있는 재료로 뭐 만들지?',
         screen_report_title: '📊 리포트',
@@ -1687,7 +1696,7 @@
         screen_inventory_title: '🧊 Fridge',
         screen_inventory_subtitle: 'Inventory at a glance, expiry early',
         screen_shopping_title: '🛒 Shopping',
-        screen_shopping_subtitle: 'Auto-generated from inventory · One-click order',
+        screen_shopping_subtitle: 'Auto-generated from inventory · Store search',
         screen_recipes_title: '👩‍🍳 Recipes',
         screen_recipes_subtitle: 'What can I make with what I have?',
         screen_report_title: '📊 Report',
@@ -3915,6 +3924,7 @@
 - 각 음식을 분리해서 인식 (예: 밥 + 김치 + 찌개 → 3개 항목)
 - 한국어 음식 이름 사용 (예: "딸기", "비빔밥", "김치찌개")
 - 양(g)은 사진의 크기·식기·손 등을 기준으로 현실적으로 추정
+- serving_g 는 그 음식을 한국에서 보통 1인분(또는 1개·1잔)으로 보는 양(g). 냄비·큰 접시에 여러 명 몫이 있어도 serving_g 는 1인분만
 - 모르는 음식이면 가장 가까운 일반명 사용
 
 ⚠️ 여러 장의 사진이 함께 제공되면 같은 한 끼 식사를 다른 각도·접시 단위로 찍은 것입니다.
@@ -3925,7 +3935,7 @@
 반드시 이 JSON 형식으로만 응답:
 {
   "items": [
-    {"name": "딸기", "portion_g": 150, "confidence": 0.95, "category": "과일",
+    {"name": "딸기", "portion_g": 150, "serving_g": 150, "confidence": 0.95, "category": "과일",
      "kcal": 48, "protein_g": 1.0, "carb_g": 11.0, "fat_g": 0.3,
      "fiber_g": 3.0, "sodium_mg": 1, "sugar_g": 7.0, "gi": 40}
   ],
@@ -4423,18 +4433,212 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
     // AI 영양 항목 한 개를 안전한 형태로 정규화
     function sanitizeAIItem(it, fallbackConfidence) {
       const portion = safeNum(it && it.portion_g, 1, 3000, 100);
-      const kcal = safeNum(it && it.kcal, 0, 3000, 0);
+      const name = (it && typeof it.name === 'string' && it.name.trim()) ? it.name.trim().substring(0, 50) : '음식';
+      const serving_g = Math.round(safeNum(it && it.serving_g, 1, 3000, (SERVING_DB[name] || [portion])[0]));
+      const times = Math.max(1, portion / serving_g);   // 여러 명 몫이면 상한도 그만큼 — 잘려서 1인분이 작아지지 않게
+      const kcal = safeNum(it && it.kcal, 0, 3000 * times, 0);
       const p = safeNum(it && it.protein_g, 0, portion, 0);
       const c = safeNum(it && it.carb_g, 0, portion, 0);
       const f = safeNum(it && it.fat_g, 0, portion, 0);
       const fiber = safeNum(it && it.fiber_g, 0, portion, 0);
-      const sodium = safeNum(it && it.sodium_mg, 0, 10000, 0);
+      const sodium = safeNum(it && it.sodium_mg, 0, 10000 * times, 0);
       const sugar = safeNum(it && it.sugar_g, 0, c, 0);   // 당 ≤ 탄수 (물리적 상한)
       const gi = safeNum(it && it.gi, 0, 100, 50);
       const confidence = safeNum(it && it.confidence, 0, 1, fallbackConfidence != null ? fallbackConfidence : 0.7);
-      const name = (it && typeof it.name === 'string' && it.name.trim()) ? it.name.trim().substring(0, 50) : '음식';
       const category = (it && typeof it.category === 'string') ? it.category.substring(0, 30) : null;
-      return { name, portion: Math.round(portion), confidence, kcal, p, c, f, fiber, sodium, sugar, gi, category };
+      return { name, portion: Math.round(portion), serving_g, confidence, kcal, p, c, f, fiber, sodium, sugar, gi, category, source: 'ai' };
+    }
+
+    // ============== 1인분 기준 영양 계산 ==============
+    // FOOD_DB 는 100g 기준, 화면·기록은 1인분 기준. [1인분 g, 눈대중] — 통상적인 1회 양 추정치
+    const SERVING_DB = {
+      '김치찌개': [400, '1그릇'], '된장찌개': [400, '1그릇'], '순두부찌개': [400, '1그릇'],
+      '비빔밥': [500, '1그릇'], '불고기': [200, '1접시'], '삼겹살': [150, '1인분'], '치킨': [250, '3~4조각'],
+      '피자': [200, '2조각'], '햄버거': [200, '1개'], '샐러드': [150, '1접시'], '현미밥': [210, '1공기'],
+      '흰쌀밥': [210, '1공기'], '국수': [400, '1그릇'], '라면': [120, '건면 1봉지'], '떡볶이': [300, '1접시'],
+      '김밥': [230, '1줄'], '샌드위치': [200, '1개'], '파스타': [350, '1접시'], '스테이크': [200, '1장'],
+      '초밥': [250, '8~10개'], '닭가슴살': [100, '1덩이'], '계란': [50, '1개'], '두부': [100, '1/3모'],
+      '연어': [100, '1토막'], '브로콜리': [70, '1접시'], '바나나': [100, '1개'], '사과': [200, '1개'],
+      '고구마': [150, '1개'], '아메리카노': [355, '1잔'], '라떼': [355, '1잔'], '녹차': [200, '1잔'],
+      '홍차': [200, '1잔'], '우유': [200, '1컵'], '두유': [190, '1팩'], '요거트': [100, '1개'],
+      '그릭요거트': [100, '1개'], '오렌지주스': [200, '1컵'], '콜라': [250, '1캔'], '사이다': [250, '1캔'],
+      '에너지드링크': [250, '1캔'], '맥주': [500, '1캔'], '소주': [50, '1잔'], '와인': [150, '1잔'],
+      '막걸리': [300, '1사발'], '아이스크림': [100, '1컵'], '초콜릿': [30, '작은 1개'], '다크초콜릿': [30, '작은 1개'],
+      '과자': [30, '한 줌'], '팝콘': [30, '작은 1봉지'], '도넛': [60, '1개'], '케이크': [120, '1조각'],
+      '쿠키': [30, '2개'], '머핀': [110, '1개'], '크로와상': [60, '1개'], '베이글': [100, '1개'],
+      '식빵': [70, '2장'], '통밀빵': [70, '2장'], '단호박': [150, '1/4개'], '감자': [150, '1개'],
+      '시금치': [70, '1접시'], '양파': [70, '1/3개'], '당근': [70, '1/3개'], '마늘': [10, '3쪽'], '아보카도': [70, '1/2개']
+    };
+    const NUTRI_KEYS = ['kcal', 'p', 'c', 'f', 'fiber', 'sodium', 'sugar'];
+    const SERVING_STEP = 0.5;
+    const SERVING_MAX = 10;
+
+    const servingsOf = (it) => it.serving_g > 0 ? it.portion / it.serving_g : 1;
+    const fmtServings = (n) => String(Math.round(n * 10) / 10);
+    const round1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+    const stepServings = (n, dir) => {
+      const next = dir > 0
+        ? (Math.floor(n / SERVING_STEP + 1e-6) + 1) * SERVING_STEP
+        : (Math.ceil(n / SERVING_STEP - 1e-6) - 1) * SERVING_STEP;
+      return dir > 0 ? Math.max(n, Math.min(SERVING_MAX, next)) : Math.min(n, Math.max(SERVING_STEP, next));
+    };
+
+    // 양(g)을 바꾸면 영양값도 같은 비율로 바꾼 새 항목
+    function scaleItem(it, grams) {
+      const portion = Math.max(1, Math.round(grams));
+      const ratio = it.portion > 0 ? portion / it.portion : 1;
+      const scaled = Object.fromEntries(NUTRI_KEYS.map(k => [k, (Number(it[k]) || 0) * ratio]));
+      return { ...it, ...scaled, portion };
+    }
+
+    function sumItems(items) {
+      return Object.fromEntries(NUTRI_KEYS.map(k => [k, items.reduce((s, it) => s + (Number(it[k]) || 0), 0)]));
+    }
+
+    // 내장 영양표(100g 기준) → N인분 항목
+    function itemFromDB(name, servings) {
+      const db = FOOD_DB[name];
+      const serving_g = SERVING_DB[name][0];
+      return scaleItem({ ...db, name, portion: 100, serving_g, confidence: 1, source: 'db' }, serving_g * (servings || 1));
+    }
+
+    // 사진에 냄비째·여러 명 몫이 찍혀도 1인분으로 계산. 이전에 고친 양이 있으면 그 양을 쓴다
+    function photoItemToServing(it) {
+      const learned = getLearnedPortion(it.name);
+      const useLearned = !!learned && Math.abs(learned - it.serving_g) >= 10;
+      return { ...scaleItem(it, useLearned ? learned : it.serving_g), photo_g: it.portion, __learnedApplied: useLearned };
+    }
+
+    // serving_guess = 1인분이 몇 g인지 모름 (예전 기록, g 없이 칼로리만 적은 음식) — 없는 g 을 보여 주지 않는다
+    const gramsKnown = (it) => !(it.serving_guess && it.source !== 'old');
+    const amountText = (it) => `${fmtServings(servingsOf(it))}인분${gramsKnown(it) ? ` ${Number(it.portion) || 0}g` : ''}`;
+    function servingText(it) {
+      if (it.serving_guess) return it.source === 'old' ? '1인분 양 모름 · 먹은 양 전체 기준' : '1인분';
+      const [grams, unit] = SERVING_DB[it.name] || [];
+      return `1인분 ${it.serving_g}g${unit && grams === it.serving_g ? ` (${unit})` : ''}`;
+    }
+
+    // 한 음식의 영양을 한 줄로
+    function nutriLine(it) {
+      return `${Math.round(it.kcal)} kcal · 탄 ${round1(it.c)}g · 단 ${round1(it.p)}g · 지 ${round1(it.f)}g`
+        + `<br>나트륨 ${Math.round(it.sodium)}mg · 당 ${round1(it.sugar)}g · 섬유 ${round1(it.fiber)}g`;
+    }
+
+    const stepButton = (onclick, sign, label) => `<button type="button" class="btn btn-ghost btn-small" onclick="${onclick}" aria-label="${label}" style="width:38px; height:34px; padding:0; font-size:18px;">${sign}</button>`;
+
+    // 음식별 1인분 영양표. editable 이면 먹은 양을 바로 바꿀 수 있다
+    function renderServingTable(items, editable) {
+      return `
+        <div style="margin-top:12px; padding:12px; background:rgba(0,0,0,.2); border-radius:12px;">
+          <div style="font-size:13px; font-weight:800; color:var(--text);">🍽 1인분 기준 영양</div>
+          ${items.map((it, i) => {
+            const eaten = `${fmtServings(servingsOf(it))}인분`;
+            const photoServings = it.photo_g ? it.photo_g / it.serving_g : 1;
+            const photoDiffers = editable && it.photo_g !== it.portion && (photoServings >= 1.5 || photoServings <= 0.67);
+            return `
+              <div style="padding:10px 0; border-top:1px solid rgba(255,255,255,.06); margin-top:8px;">
+                <div style="font-size:13px; font-weight:700; color:var(--text);">${escapeHtml(it.name)}
+                  <span style="color:var(--muted); font-weight:400; font-size:11.5px;">${servingText(it)}</span>
+                </div>
+                <div style="font-size:12px; color:var(--muted); line-height:1.6; margin-top:3px;">${nutriLine(scaleItem(it, it.serving_g))}</div>
+                <div style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px;">
+                  <span style="color:var(--muted);">먹은 양</span>
+                  ${editable ? stepButton(`changeServings(${i}, -1)`, '−', '반 인분 줄이기') : ''}
+                  <b style="min-width:52px; text-align:center; color:var(--text);">${eaten}</b>
+                  ${editable ? stepButton(`changeServings(${i}, 1)`, '+', '반 인분 늘리기') : ''}
+                  <span style="color:var(--muted);">${gramsKnown(it) ? `${it.portion}g · ` : ''}${Math.round(it.kcal)} kcal</span>
+                </div>
+                ${photoDiffers ? `
+                  <div style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:11.5px; color:#93c5fd;">
+                    <span style="flex:1;">📷 사진에는 약 ${fmtServings(photoServings)}인분(${it.photo_g}g)이 보여요</span>
+                    <button type="button" class="btn btn-ghost btn-small" onclick="setPhotoAmount(${i})" style="padding:6px 10px; font-size:11.5px;">다 먹었어요</button>
+                  </div>` : ''}
+              </div>`;
+          }).join('')}
+          <div style="font-size:10.5px; color:var(--muted); margin-top:4px; line-height:1.5;">※ 1인분 양과 영양값은 추정치예요. 식당·제품마다 다를 수 있어요.</div>
+        </div>`;
+    }
+
+    // 현재 분석의 음식 목록을 바꾸고 합계·점수·화면을 다시 계산
+    let analysisRun = 0;   // 늦게 도착한 사진 결과가 그 사이의 새 분석·입력을 덮지 않게 하는 순번
+    function setAnalysisItems(items) {
+      analysisRun++;
+      const prev = state.__currentAnalysis || {};
+      const total = sumItems(items);
+      const scores = calcScoresV2(total, state.profile.goal, items);
+      const emoji = FOOD_EMOJI[items[0].name] || inferEmoji(items[0].category) || '🍽';
+      state.__currentAnalysis = { ...prev, items, total, scores, emoji };
+      document.getElementById('analysisResult').innerHTML = renderAnalysis(items, total, scores, emoji, prev.imgDataUrl || '');
+    }
+    function setItemAmount(idx, grams) {
+      const cur = state.__currentAnalysis;
+      if (!cur || !cur.items[idx]) return;
+      setAnalysisItems(cur.items.map((it, i) => i === idx ? { ...scaleItem(it, grams), adjusted: true } : it));
+    }
+    function changeServings(idx, dir) {
+      const it = ((state.__currentAnalysis || {}).items || [])[idx];
+      if (it) setItemAmount(idx, stepServings(servingsOf(it), dir) * it.serving_g);
+    }
+    function setPhotoAmount(idx) {
+      const it = ((state.__currentAnalysis || {}).items || [])[idx];
+      if (it && it.photo_g) setItemAmount(idx, it.photo_g);
+    }
+
+    // 문장 한 번 → JSON. 과부하·한도·모델 종료면 예비 모델로 한 번 더
+    async function geminiJson(prompt) {
+      const primary = currentGeminiModel();
+      const ask = async (model) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
+        try {
+          const res = await fetch(GEMINI_ENDPOINT(model), {
+            method: 'POST', headers: geminiHeaders(state.settings.apiKey), signal: controller.signal,
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: geminiGenerationConfig(model) })
+          });
+          if (!res.ok) {
+            const hint = res.status === 401 || res.status === 403 ? ' (API 키 확인)' : res.status === 429 ? ' (요청 한도 초과)' : '';
+            throw Object.assign(new Error(`Gemini ${res.status}${hint}`), { retryable: res.status === 404 || res.status === 429 || res.status >= 500 });
+          }
+          const data = await res.json();
+          return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '');
+        } catch (e) {
+          if (e.name === 'AbortError') throw Object.assign(new Error('응답이 늦어요 (30초)'), { retryable: true });
+          if (e instanceof SyntaxError) throw Object.assign(new Error('AI 응답을 읽지 못했어요'), { retryable: true });
+          throw e;
+        } finally { clearTimeout(timer); }
+      };
+      try { return await ask(primary); }
+      catch (e) {
+        if (!e.retryable) throw e;
+        return ask(geminiFallbackModel(primary));
+      }
+    }
+
+    // 음식 이름들 → 1인분 영양 항목들. AI 가 모르는 음식은 null (숫자를 지어내지 않는다)
+    async function aiNutritionByName(names) {
+      const parsed = await geminiJson(`당신은 한국인의 식단을 분석하는 영양 전문가입니다.
+아래 음식 각각의 "1인분" 영양 정보를 답하세요.
+
+음식: ${JSON.stringify(names)}
+
+규칙:
+- 입력한 순서와 개수 그대로, name 은 입력한 이름 그대로
+- serving_g 는 한국에서 보통 1인분(또는 1개·1잔)으로 보는 양(g)
+- 모든 영양소 값은 serving_g 전체에 대한 값
+- 음식이 아니거나 모르는 이름이면 그 항목의 kcal 을 null 로
+
+반드시 이 JSON 형식으로만 응답:
+{
+  "items": [
+    {"name": "딸기", "serving_g": 150, "kcal": 48, "protein_g": 1.0, "carb_g": 11.0, "fat_g": 0.3, "fiber_g": 3.0, "sodium_mg": 1, "sugar_g": 7.0, "gi": 40}
+  ]
+}`);
+      const got = Array.isArray(parsed && parsed.items) ? parsed.items : [];
+      return names.map((name, i) => {
+        const hit = got.find(o => o && o.name === name) || (got.length === names.length ? got[i] : null);
+        if (!hit || hit.kcal == null || !Number.isFinite(Number(hit.kcal)) || !(Number(hit.serving_g) > 0)) return null;
+        return sanitizeAIItem({ ...hit, name, portion_g: hit.serving_g, confidence: 0.8 }, 0.8);
+      });
     }
 
     function uid() { return Math.random().toString(36).substring(2,10); }
@@ -4912,10 +5116,16 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           ✨ Gemini ${currentGeminiModel()} 연결됨 — 진짜 AI로 분석합니다
         </div>`;
       } else {
-        banner.innerHTML = `<div style="padding:10px 12px; background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.3); border-radius:12px; font-size:12px; color:#fcd34d;">
-          ⚠️ AI 미연결 (랜덤 결과) — <span style="text-decoration:underline; cursor:pointer;" onclick="goTo('profile'); setTimeout(openApiKeyInput, 200)">Gemini 연결하기</span>
+        banner.innerHTML = `<div style="padding:10px 12px; background:rgba(245,158,11,.15); border:1px solid rgba(245,158,11,.3); border-radius:12px; font-size:12px; color:#fcd34d; line-height:1.6;">
+          ⚠️ AI 미연결 — 사진 분석에는 키가 필요해요. <span style="text-decoration:underline; cursor:pointer;" onclick="connectGemini()">Gemini 연결하기</span><br>
+          키가 없어도 "이름으로 입력"은 쓸 수 있어요.
         </div>`;
       }
+    }
+    function connectGemini() {
+      closeModal();
+      goTo('profile');
+      setTimeout(openApiKeyInput, 200);
     }
 
     function renderAll() {
@@ -4969,18 +5179,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       if (todayMeals.length === 0) {
         tmDiv.innerHTML = `<div class="empty" style="padding:20px;"><span class="icon">🍽</span><div class="text">아직 오늘 식사 기록이 없어요</div><button class="btn btn-primary btn-small" onclick="goTo('camera')">사진 분석 시작</button></div>`;
       } else {
-        tmDiv.innerHTML = todayMeals.slice().reverse().map(m => `
-          <div class="list-item">
-            <div class="list-icon">${m.emoji || '🍽'}</div>
-            <div class="list-main">
-              <div class="list-title">${(m.items||[]).map(i=>escapeHtml(i.name)).join(', ') || '식사'}</div>
-              <div class="list-sub">${new Date(m.consumed_at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} · ${Math.round(m.total_kcal||0)} kcal</div>
-            </div>
-            <div class="list-right">
-              <span class="list-tag ${m.score_diet >= 70 ? 'tag-expire-ok' : m.score_diet >= 50 ? 'tag-expire-near' : 'tag-expire-soon'}">${m.score_diet}점</span>
-            </div>
-          </div>
-        `).join('');
+        tmDiv.innerHTML = todayMeals.slice().reverse().map(m => mealRowHtml(m, false)).join('');
       }
 
       // 건강 기록 입력 유도 — 데이터 없으면 가치 미리보기 카드, 있으면 짧은 요약
@@ -5719,7 +5918,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           voiceHashKey = await textHash(text);
           if (voiceHashKey) {
             const cached = await cacheGetAnalysis(voiceHashKey);
-            if (cached && cached.items && cached.total && cached.scores) {
+            if (cached && cached.items && cached.total && cached.scores && cached.items.every(i => i.serving_g > 0)) {
               statusEl.innerHTML = '';
               const emojiC = cached.emoji || FOOD_EMOJI[cached.items[0].name] || '🎤';
               document.getElementById('analysisResult').innerHTML = renderAnalysis(cached.items, cached.total, cached.scores, emojiC, '');
@@ -5799,7 +5998,9 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 규칙:
 - 가능한 한 관대하게 음식을 추출하세요. 모호하거나 발음이 비슷한 단어도 가까운 한국 음식으로 매칭.
 - 여러 음식 언급되면 각각 분리 (예: "비빔밥과 김치찌개" → 2개 항목)
-- 양이 명시 안 되면 1인분(100~300g) 합리적 추정
+- serving_g 는 그 음식을 한국에서 보통 1인분(또는 1개·1잔)으로 보는 양(g)
+- 양을 말하지 않았으면 portion_g 는 serving_g 와 같은 값 (1인분)
+- 영양소 값은 portion_g 전체 양에 대한 값
 - 한국 음식 이름을 정확히 사용 (예: "비빔밥", "김치찌개", "딸기")
 - 음식이 명확하지 않을 경우에도 가장 가능성 높은 음식 1개라도 추출 시도
 - 문장이 명백히 음식과 무관할 때만 items 빈 배열
@@ -5807,7 +6008,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 반드시 이 JSON 형식으로만 응답 (다른 텍스트·코드블록 X):
 {
   "items": [
-    {"name": "딸기", "portion_g": 150, "kcal": 72, "protein_g": 1.5, "carb_g": 16.5, "fat_g": 0.4, "fiber_g": 4.5, "sodium_mg": 2, "sugar_g": 10.5, "gi": 40}
+    {"name": "딸기", "portion_g": 150, "serving_g": 150, "kcal": 72, "protein_g": 1.5, "carb_g": 16.5, "fat_g": 0.4, "fiber_g": 4.5, "sodium_mg": 2, "sugar_g": 10.5, "gi": 40}
   ],
   "notes": "분석 결과 요약"
 }`;
@@ -5905,18 +6106,13 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       // Naive matching: try each FOOD_DB name
       const items = [];
       const lower = text.replace(/\s/g, '');
-      for (const [name, db] of Object.entries(FOOD_DB)) {
+      for (const name of Object.keys(FOOD_DB)) {
         if (lower.includes(name)) {
           // Try to extract gram amount if mentioned
           const gMatch = text.match(new RegExp(name + '[^0-9]*([0-9]+)\\s*g'));
-          const portion = gMatch ? parseInt(gMatch[1]) : 150;
-          const mult = portion / 100;
-          items.push({
-            name, portion, confidence: 0.7,
-            kcal: db.kcal*mult, p: db.p*mult, c: db.c*mult, f: db.f*mult,
-            fiber: db.fiber*mult, sodium: db.sodium*mult, sugar: db.sugar*mult,
-            gi: db.gi
-          });
+          const sMatch = text.match(new RegExp(name + '\\s*([0-9]+(?:\\.[0-9]+)?)\\s*인분'));
+          const one = itemFromDB(name, sMatch ? Number(sMatch[1]) || 1 : 1);
+          items.push({ ...(gMatch ? scaleItem(one, parseInt(gMatch[1]) || one.serving_g) : one), confidence: 0.7 });
         }
       }
       return items;
@@ -5981,7 +6177,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       openModal();
     }
 
-    // AI-powered food analysis using Gemini Vision (with mock fallback)
+    // AI-powered food analysis using Gemini Vision
     // 한 끼 식사 다중 사진 누적 — 사용자가 "사진 더 추가" 누르면 누적, stopCamera/saveMeal에서 정리
     const FOOD_MAX_IMAGES = 4;
     function getFoodImages() { return window.__foodImages || (window.__foodImages = []); }
@@ -5992,7 +6188,18 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const result = document.getElementById('analysisResult');
       const apiKey = state.settings.apiKey;
       const model = currentGeminiModel();
-      const hasKey = isGeminiKey(apiKey);
+      if (!isGeminiKey(apiKey)) {
+        clearFoodImages();
+        result.innerHTML = `
+          <div class="analysis-panel">
+            <div style="font-size:14px; font-weight:700; margin-bottom:8px;">🔑 사진 분석에는 Gemini 키가 필요해요</div>
+            <div style="color:var(--muted); font-size:12.5px; line-height:1.6; margin-bottom:12px;">AI가 연결되지 않아 사진 속 음식을 알 수 없어요. 키를 연결하거나, 음식 이름을 직접 적어 주세요.</div>
+            <button type="button" class="btn btn-primary" onclick="connectGemini()">🔑 Gemini 연결하기</button>
+            <div style="height:8px"></div>
+            <button type="button" class="btn btn-ghost" onclick="openManualInput()">✍️ 이름으로 입력</button>
+          </div>`;
+        return;
+      }
 
       // 무료 플랜 일일 사진 분석 한도 — 새 사진 추가 시에만 카운트 (재분석은 무료, Pro는 무제한)
       if (!isProActive() && typeof input === 'string' && input.startsWith('data:')) {
@@ -6013,39 +6220,35 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           showToast(`한 끼 사진은 최대 ${FOOD_MAX_IMAGES}장까지 추가할 수 있어요`);
           return;
         }
-        if (hasKey) {
-          try {
-            // CSP 정책상 fetch(dataURL)이 connect-src에 차단될 수 있어 직접 변환
-            const file = dataUrlToFile(input, 'photo.jpg');
-            // 속도 최적화: 1024px·q0.75 — 업로드 50% 감소·인식 정확도는 식사 사진에 충분
-            const resized = await resizeImageForAI(file, 1024, 0.75);
-            imgs.push({ base64: resized.base64, mimeType: resized.mimeType });
-          } catch (e) {
-            console.warn('[food add] resize fail', e);
-            showToast('사진 처리 실패: ' + (e.message || e));
-            return;
-          }
-        } else {
-          // mock 모드는 사진 1장만 인식 — 첫 사진만 추가
-          if (imgs.length === 0) imgs.push({ base64: '', mimeType: 'image/jpeg' });
+        try {
+          // CSP 정책상 fetch(dataURL)이 connect-src에 차단될 수 있어 직접 변환
+          const file = dataUrlToFile(input, 'photo.jpg');
+          // 속도 최적화: 1024px·q0.75 — 업로드 50% 감소·인식 정확도는 식사 사진에 충분
+          const resized = await resizeImageForAI(file, 1024, 0.75);
+          imgs.push({ base64: resized.base64, mimeType: resized.mimeType });
+        } catch (e) {
+          console.warn('[food add] resize fail', e);
+          showToast('사진 처리 실패: ' + (e.message || e));
+          return;
         }
       }
 
       const images = getFoodImages();
       if (images.length === 0) return;
       const imageCount = images.length;
+      const run = ++analysisRun;
 
       result.innerHTML = `
         <div class="analysis-panel loading-pulse">
           <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-          <div style="margin-top:12px;">${hasKey ? `Gemini Vision이 ${imageCount}장 ${imageCount > 1 ? '통합 ' : ''}분석 중...` : 'AI가 음식을 분석 중입니다... (모의 모드)'}</div>
-          <div style="font-size:11px; color:var(--muted); margin-top:4px;">${hasKey ? model + ' · 1회 호출' : 'API 키 없음 — 랜덤 결과'}</div>
+          <div style="margin-top:12px;">Gemini Vision이 ${imageCount}장 ${imageCount > 1 ? '통합 ' : ''}분석 중...</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">${model} · 1회 호출</div>
         </div>
       `;
 
       // 캐시 조회 — 같은 사진 세트 재분석 시 즉시 결과 반환 (이미지 자체는 저장하지 않음)
       let cacheKey = null;
-      if (hasKey && imageCount > 0) {
+      if (imageCount > 0) {
         try {
           if (imageCount === 1) {
             cacheKey = await imageHash('data:' + images[0].mimeType + ';base64,' + images[0].base64);
@@ -6065,10 +6268,11 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
           }
           if (cacheKey) {
             const cached = await cacheGetAnalysis(cacheKey);
-            if (cached && cached.items && cached.total && cached.scores) {
-              const emoji = cached.emoji || FOOD_EMOJI[cached.items[0].name] || '🍽';
-              result.innerHTML = renderAnalysis(cached.items, cached.total, cached.scores, emoji, imgDataUrl);
-              state.__currentAnalysis = { items: cached.items, total: cached.total, scores: cached.scores, emoji, imgDataUrl };
+            if (run !== analysisRun) return;
+            if (cached && cached.items && cached.total && cached.scores && cached.items.every(i => i.serving_g > 0)) {
+              // 그 사이 고친 양이 있으면 반영하도록 사진 속 양에서 다시 계산
+              state.__currentAnalysis = { imgDataUrl };
+              setAnalysisItems(cached.items.map(it => it.photo_g ? photoItemToServing(scaleItem(it, it.photo_g)) : it));
               showToast(`⚡ 동일 사진${imageCount > 1 ? ' 세트' : ''} — 캐시된 결과 즉시 표시`);
               return;
             }
@@ -6077,47 +6281,13 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       }
 
       try {
-        let items;
-        if (hasKey) {
-          const ai = await analyzeWithGemini(images, apiKey, model, null);
-          if (!ai.items || ai.items.length === 0) {
-            throw new Error('음식을 인식하지 못했어요. 다시 찍어주세요.');
-          }
-          items = ai.items.map(it => sanitizeAIItem(it, 0.8));
-          // 사용자 보정 학습 자동 적용 — 같은 이름의 학습값이 있으면 portion·영양값 비례 보정
-          items = items.map(it => {
-            const learned = getLearnedPortion(it.name);
-            if (!learned || !it.portion || Math.abs(learned - it.portion) < 10) return it;
-            const ratio = learned / it.portion;
-            return {
-              ...it,
-              portion: learned,
-              kcal: it.kcal * ratio, p: it.p * ratio, c: it.c * ratio, f: it.f * ratio,
-              fiber: it.fiber * ratio, sodium: it.sodium * ratio, sugar: it.sugar * ratio,
-              __learnedApplied: true   // 안내 표시용 플래그
-            };
-          });
-          state.__lastAIResponse = ai;
-        } else {
-          // Fallback: mock mode (사진 장수에 비례해 인식 항목 수 증가)
-          await new Promise(r => setTimeout(r, 1500));
-          const names = Object.keys(FOOD_DB);
-          const count = Math.min(names.length, imageCount + (Math.random() < 0.4 ? 0 : 1) + (Math.random() < 0.5 ? 1 : 0));
-          items = [];
-          for (let i = 0; i < count; i++) {
-            const name = names[Math.floor(Math.random() * names.length)];
-            if (items.find(s => s.name === name)) continue;
-            const db = FOOD_DB[name];
-            const portion = 100 + Math.floor(Math.random() * 30) * 10;
-            const mult = portion / 100;
-            items.push({
-              name, portion, confidence: 0.75 + Math.random() * 0.2,
-              kcal: db.kcal * mult, p: db.p * mult, c: db.c * mult, f: db.f * mult,
-              fiber: db.fiber * mult, sodium: db.sodium * mult, sugar: db.sugar * mult,
-              gi: db.gi
-            });
-          }
+        const ai = await analyzeWithGemini(images, apiKey, model, null);
+        if (!ai.items || ai.items.length === 0) {
+          throw new Error('음식을 인식하지 못했어요. 다시 찍어주세요.');
         }
+        // 1인분 기준으로 계산 — 이전에 고친 양이 있으면 그 양을 적용
+        const items = ai.items.map(it => photoItemToServing(sanitizeAIItem(it, 0.8)));
+        state.__lastAIResponse = ai;
 
         // Total nutrition
         const total = { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sodium: 0, sugar: 0 };
@@ -6130,6 +6300,15 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         const goal = state.profile.goal;
         const scores = calcScoresV2(total, goal, items);
         const emoji = FOOD_EMOJI[items[0].name] || inferEmoji(items[0].category) || '🍽';
+
+        // AI 모드 분석 성공 시 결과 캐시 (이미지 X, 결과 JSON만)
+        if (cacheKey) {
+          cachePutAnalysis(cacheKey, { items, total, scores, emoji }).catch(() => {});
+        }
+        if (run !== analysisRun) {
+          showToast('그 사이 새로 입력한 내용이 있어 사진 결과는 표시하지 않았어요');
+          return;
+        }
 
         result.innerHTML = renderAnalysis(items, total, scores, emoji, imgDataUrl);
         // Store current analysis for manual correction
@@ -6144,12 +6323,8 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         if (appliedLearned.length > 0) {
           setTimeout(() => showToast(`💡 이전 보정값 자동 적용: ${appliedLearned.join(', ')}`), 1500);
         }
-
-        // AI 모드 분석 성공 시 결과 캐시 (이미지 X, 결과 JSON만)
-        if (hasKey && cacheKey) {
-          cachePutAnalysis(cacheKey, { items, total, scores, emoji }).catch(() => {});
-        }
       } catch(err) {
+        if (run !== analysisRun) { console.error(err); return; }
         result.innerHTML = `
           <div class="analysis-panel">
             <div style="color:#f87171; font-size:14px; margin-bottom:8px;">⚠️ AI 분석 실패 (${imageCount}장)</div>
@@ -6635,18 +6810,17 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       // 1. 항목별 영양 (item.portion 기준)
       const breakdown = items.map(item => {
         const db = FOOD_DB[item.name];
-        const p = Number(item.portion) || 100;
-        const factor = p / 100;
         return {
           name: item.name,
-          portion: p,
-          kcal:   db ? Math.round(db.kcal   * factor) : Math.round((Number(item.kcal)||0)),
-          c:      db ? Math.round(db.c      * factor) : Math.round((Number(item.c)||0)),
-          p:      db ? Math.round(db.p      * factor) : Math.round((Number(item.p)||0)),
-          f:      db ? Math.round(db.f      * factor) : Math.round((Number(item.f)||0)),
-          sodium: db ? Math.round(db.sodium * factor) : Math.round((Number(item.sodium)||0)),
-          sugar:  db ? Math.round(db.sugar  * factor * 10) / 10 : Math.round((Number(item.sugar)||0)*10)/10,
-          fiber:  db ? Math.round(db.fiber  * factor * 10) / 10 : Math.round((Number(item.fiber)||0)*10)/10,
+          portion: Number(item.portion) || 100,
+          // 합계와 같은 항목 값을 쓴다 (내장 표로 다시 계산하면 합계와 어긋남)
+          kcal: Math.round(Number(item.kcal) || 0),
+          c: Math.round(Number(item.c) || 0),
+          p: Math.round(Number(item.p) || 0),
+          f: Math.round(Number(item.f) || 0),
+          sodium: Math.round(Number(item.sodium) || 0),
+          sugar: round1(item.sugar),
+          fiber: round1(item.fiber),
           gi:     db ? db.gi : null,
           hasData: !!db,
         };
@@ -6968,7 +7142,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const goal = state.profile.goal;
       const pairings = getPairings(items, t);
       const bgPeak = goal === 'diabetes' ? predictBG(t) : null;
-      const hasKey = isGeminiKey(state.settings.apiKey);
+      const byAI = items.some(i => i.source === 'ai');
 
       // 종합 판정 + 영양값 검증
       const verdict = buildVerdict(t, scores, items, goal);
@@ -6976,16 +7150,18 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
       return `
         <div class="analysis-panel">
-          <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">${hasKey ? '✨ Gemini AI 분석 완료' : '🎲 모의 분석 (AI 연결 안 됨)'} · 신뢰도 ${Math.round(items.reduce((s,i)=>s+i.confidence,0)/items.length*100)}%</div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">${byAI ? `✨ Gemini AI 분석 완료 · 신뢰도 ${Math.round(items.reduce((s,i)=>s+i.confidence,0)/items.length*100)}%` : '📘 내장 영양표·직접 입력으로 계산'}</div>
           <div class="card-big-title">${items.map(i => escapeHtml(i.name)).join(' · ')}</div>
-          <div class="card-subtitle">${items.map(i => `${Number(i.portion)||0}g`).join(' / ')}</div>
+          <div class="card-subtitle">${items.map(amountText).join(' / ')}</div>
           <div style="margin-top:8px;">
             <button class="btn btn-ghost btn-small" onclick="openCorrection()">✏️ 틀렸어요, 수정</button>
           </div>
 
+          ${renderServingTable(items, true)}
+
           ${warnings.length ? `
             <div style="margin-top:12px; padding:10px 12px; background:rgba(245,158,11,.1); border-left:3px solid #f59e0b; border-radius:8px; font-size:11px; color:#fcd34d; line-height:1.6;">
-              ⚠️ <b>AI 영양값 검증 경고</b><br>
+              ⚠️ <b>영양값 검증 경고</b><br>
               ${warnings.map(w => `• ${w.msg}`).join('<br>')}
               <br><span style="color:var(--muted);">→ "✏️ 틀렸어요, 수정"으로 직접 수정 권장</span>
             </div>
@@ -7056,6 +7232,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
           <div class="divider"></div>
 
+          <div style="font-size:13px; font-weight:800; margin-bottom:8px;">이번 식사 합계 <span style="color:var(--muted); font-weight:400; font-size:11px;">(먹은 양 기준)</span></div>
           <div class="nutri-row">
             <div class="nutri-head"><span class="nutri-name">칼로리</span><span class="nutri-val">${Math.round(t.kcal)} kcal</span></div>
           </div>
@@ -7116,13 +7293,13 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
               <div style="font-size:22px;">📸</div>
               <div style="flex:1; font-size:11.5px; color:var(--muted); line-height:1.55;">
                 여러 접시·반찬을 따로 찍었나요? <b style="color:var(--text);">사진을 추가하면 통합 재분석</b>합니다 (Gemini 1회 호출).<br>
-                <span style="opacity:.85;">현재 ${(getFoodImages() || []).length}/${FOOD_MAX_IMAGES}장 · 사진은 영구 저장 X</span>
+                <span style="opacity:.85;">현재 ${(getFoodImages() || []).length}/${FOOD_MAX_IMAGES}장 · 사진은 앱에 저장 안 함</span>
               </div>
               <button type="button" class="btn btn-ghost btn-small" onclick="addFoodPhoto()" ${(getFoodImages() || []).length >= FOOD_MAX_IMAGES ? 'disabled' : ''}>➕ 추가</button>
             </div>
           </div>
           <div class="btn-row">
-            <button class="btn btn-primary" onclick='saveMeal(${JSON.stringify({items, t, scores, emoji})})' aria-label="식사 기록 저장">✅ 식사 기록 저장</button>
+            <button class="btn btn-primary" onclick="saveCurrentAnalysis()" aria-label="식사 기록 저장">✅ 식사 기록 저장</button>
             <button type="button" class="btn btn-ghost" onclick="shareAnalysis()" aria-label="분석 결과 공유">📤 공유</button>
             <button class="btn btn-ghost" onclick="stopCamera(); document.getElementById('analysisResult').innerHTML=''" aria-label="다시 분석">다시</button>
           </div>
@@ -7194,25 +7371,18 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       return Math.round(100 + Math.max(20, impact));
     }
 
-    function saveMeal(data) {
+    function saveCurrentAnalysis() {
+      const cur = state.__currentAnalysis;
+      if (!cur || !cur.items || !cur.items.length) { showToast('저장할 분석이 없어요'); return; }
+      // 먹은 양을 직접 고친 음식만 학습 — 다음 사진 분석에 적용
+      cur.items.filter(it => it.adjusted && !it.serving_guess).forEach(it => learnFoodPortion(it.name, it.portion));
       const hr = new Date().getHours();
-      const meal_type = hr < 11 ? 'breakfast' : hr < 15 ? 'lunch' : hr < 20 ? 'dinner' : 'snack';
       const meal = {
         id: uid(),
         consumed_at: new Date().toISOString(),
-        meal_type,
-        items: data.items.map(i => ({ name: i.name, portion_g: i.portion })),
-        total_kcal: data.t.kcal,
-        total_protein_g: data.t.p,
-        total_carb_g: data.t.c,
-        total_fat_g: data.t.f,
-        total_fiber_g: data.t.fiber,
-        total_sodium_mg: data.t.sodium,
-        total_sugar_g: data.t.sugar,
-        score_diet: data.scores.diet,
-        score_diabetes: data.scores.diabetes,
-        score_muscle: data.scores.muscle,
-        emoji: data.emoji
+        meal_type: hr < 11 ? 'breakfast' : hr < 15 ? 'lunch' : hr < 20 ? 'dinner' : 'snack',
+        ...mealNutrition(cur.items),
+        emoji: cur.emoji
       };
       state.meals.push(meal);
       // 메모리 회수: 분석 후 보관하던 dataURL(2~5MB) + 누적 사진 배열 정리
@@ -7233,7 +7403,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const t = cur.total || {};
       const s = cur.scores || {};
       const emoji = cur.emoji || '🍽';
-      const items = cur.items.map(i => `${i.name} ${Number(i.portion)||0}g`).join(', ');
+      const items = cur.items.map(i => `${i.name} ${amountText(i)}`).join(', ');
       const lines = [
         `${emoji} ${items}`,
         `🔥 ${Math.round(t.kcal || 0)} kcal · 단백 ${Math.round(t.p || 0)}g · 탄 ${Math.round(t.c || 0)}g · 지 ${Math.round(t.f || 0)}g`,
@@ -7519,6 +7689,18 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       const hasKey = isGeminiKey(state.settings.apiKey);
       const imgs = getScanImages();
       const m = document.getElementById('modalContent');
+      if (!hasKey) {
+        m.innerHTML = `
+          <div class="modal-handle"></div>
+          <div class="modal-title">📸 냉장고 스캔</div>
+          <p style="color:var(--muted); font-size:13px; margin-bottom:14px; line-height:1.6;">사진 스캔에는 Gemini 키가 필요해요. 키를 연결하거나, 재료를 직접 추가해 주세요.</p>
+          <button type="button" class="btn btn-primary" onclick="connectGemini()">🔑 Gemini 연결하기</button>
+          <div style="height:8px"></div>
+          <button type="button" class="btn btn-ghost" onclick="openInventoryAdd()">✍️ 직접 추가</button>
+          <div style="height:8px"></div>
+          <button type="button" class="btn btn-ghost" onclick="closeModal()">닫기</button>`;
+        return;
+      }
       const grid = imgs.length === 0 ? `
         <div style="background:rgba(0,0,0,.2); border:1px dashed rgba(255,255,255,.15); border-radius:12px; padding:24px; text-align:center; color:var(--muted); font-size:12.5px; line-height:1.7; margin-bottom:12px;">
           📸 사진을 1~${SCAN_MAX_IMAGES}장 추가하세요<br>
@@ -7544,13 +7726,9 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         <p style="color:var(--muted); font-size:13px; margin-bottom:12px;">
           주방 사진을 찍으면 AI가 품목·수량·유통기한을 통합 추출합니다.
         </p>
-        ${hasKey
-          ? `<div style="background:rgba(16,185,129,.15); padding:10px; border-radius:10px; font-size:12px; color:#6ee7b7; margin-bottom:12px;">
-              ✨ Gemini ${currentGeminiModel()} Vision으로 실제 분석합니다 (1회 호출로 통합)
-            </div>`
-          : `<div style="background:rgba(245,158,11,.15); padding:10px; border-radius:10px; font-size:12px; color:#fcd34d; margin-bottom:12px;">
-              ⚠️ AI 미연결 — 모의 결과가 나옵니다. 프로필 → AI 연결에서 Gemini 키 등록하세요.
-            </div>`}
+        <div style="background:rgba(16,185,129,.15); padding:10px; border-radius:10px; font-size:12px; color:#6ee7b7; margin-bottom:12px;">
+          ✨ Gemini ${currentGeminiModel()} Vision으로 실제 분석합니다 (1회 호출로 통합)
+        </div>
 
         ${grid}
 
@@ -7573,7 +7751,7 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         <button class="btn btn-ghost btn-small" onclick="closeModal()">취소</button>
 
         <div style="margin-top:12px; padding:8px 10px; background:rgba(0,0,0,.2); border-radius:8px; font-size:10.5px; color:var(--muted); line-height:1.6;">
-          🔒 사진은 분석 중 메모리에만 잠시 보관되며 어디에도 영구 저장되지 않습니다. 분석 결과 JSON만 임시 캐시됩니다 (SHA-256 해시 키).
+          🔒 사진은 분석 중 메모리에만 잠시 보관되며 이 앱과 회사 서버에 저장되지 않습니다. 분석을 위해 Google로 전송되고, 무료 키는 Google이 제품 개선에 쓸 수 있어요. 분석 결과 JSON만 임시 캐시됩니다 (SHA-256 해시 키).
         </div>
       `;
     }
@@ -7623,16 +7801,16 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
       if (imgs.length === 0) { showToast('사진을 먼저 추가하세요'); return; }
       const apiKey = state.settings.apiKey;
       const model = currentGeminiModel();
-      const hasKey = isGeminiKey(apiKey);
+      if (!isGeminiKey(apiKey)) { renderScanModal(); return; }
 
       // 진행 UI
       document.getElementById('modalContent').innerHTML = `
         <div class="modal-handle"></div>
-        <div class="modal-title">📸 ${hasKey ? `Gemini로 ${imgs.length}장 통합 스캔 중` : '모의 스캔 중'}…</div>
+        <div class="modal-title">📸 Gemini로 ${imgs.length}장 통합 스캔 중…</div>
         <div class="loading-pulse">
           <span class="dot"></span><span class="dot"></span><span class="dot"></span>
           <div style="margin-top:12px; font-size:13px;">${imgs.length}장 종합 분석 · 중복 제거 · 유통기한 추정</div>
-          <div style="font-size:11px; color:var(--muted); margin-top:6px;">${hasKey ? 'Gemini Vision · 1회 호출' : '모의 모드'}</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:6px;">Gemini Vision · 1회 호출</div>
         </div>
       `;
 
@@ -7641,64 +7819,43 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
 
         // 다중 이미지 캐시 키 — 각 이미지 해시를 정렬·연결 후 다시 SHA-256
         let multiHashKey = null;
-        if (hasKey) {
-          try {
-            const hashes = [];
-            for (const img of imgs) {
-              const dataUrl = 'data:' + img.mimeType + ';base64,' + img.base64;
-              const h = await imageHash(dataUrl);
-              if (h) hashes.push(h);
+        try {
+          const hashes = [];
+          for (const img of imgs) {
+            const dataUrl = 'data:' + img.mimeType + ';base64,' + img.base64;
+            const h = await imageHash(dataUrl);
+            if (h) hashes.push(h);
+          }
+          if (hashes.length === imgs.length && hashes.length > 0) {
+            hashes.sort();
+            const composite = 'inv:' + hashes.join('|');
+            const enc = new TextEncoder().encode(composite);
+            const buf = await crypto.subtle.digest('SHA-256', enc);
+            multiHashKey = 'inv:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            const cached = await cacheGetAnalysis(multiHashKey);
+            if (cached && cached.detected) {
+              detected = cached.detected;
+              showToast('⚡ 동일 사진 세트 — 캐시된 결과 즉시 표시');
             }
-            if (hashes.length === imgs.length && hashes.length > 0) {
-              hashes.sort();
-              const composite = 'inv:' + hashes.join('|');
-              const enc = new TextEncoder().encode(composite);
-              const buf = await crypto.subtle.digest('SHA-256', enc);
-              multiHashKey = 'inv:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-              const cached = await cacheGetAnalysis(multiHashKey);
-              if (cached && cached.detected) {
-                detected = cached.detected;
-                showToast('⚡ 동일 사진 세트 — 캐시된 결과 즉시 표시');
-              }
-            }
-          } catch (e) { /* 캐시 실패는 무시 */ }
-        }
+          }
+        } catch (e) { /* 캐시 실패는 무시 */ }
 
         if (detected.length === 0) {
-          if (hasKey) {
-            const ai = await scanWithGemini(imgs, null, apiKey, model);
-            detected = (ai.items || []).map(it => ({
-              name: it.name,
-              qty: it.qty || '1',
-              confidence: it.confidence || 0.8,
-              location: it.location || 'fridge',
-              expiry: sanitizeExpiryDate(it.expiry_date, it.name),
-              brand: it.brand
-            }));
-            if (detected.length === 0) {
-              throw new Error('품목이 하나도 인식되지 않았어요. 사진을 더 선명하게 찍어보세요.');
-            }
-            // 결과 캐시 (이미지 X, 결과만)
-            if (multiHashKey) {
-              cachePutAnalysis(multiHashKey, { detected }).catch(() => {});
-            }
-          } else {
-            // mock — 사진 장수에 비례해 품목 수 증가
-            await new Promise(r => setTimeout(r, 1500));
-            const candidates = ['양파','당근','우유','요거트','치즈','토마토','시금치','피망','버섯','계란','두부'];
-            const n = Math.min(candidates.length, imgs.length * 2 + Math.floor(Math.random() * 3));
-            for (let i = 0; i < n; i++) {
-              const name = candidates[Math.floor(Math.random() * candidates.length)];
-              if (!detected.find(d => d.name === name)) {
-                detected.push({
-                  name,
-                  qty: `${(Math.random() * 2 + 0.5).toFixed(1)}${['kg','개','팩'][Math.floor(Math.random() * 3)]}`,
-                  confidence: 0.7 + Math.random() * 0.25,
-                  location: 'fridge',
-                  expiry: addDays(3 + Math.floor(Math.random() * 14))
-                });
-              }
-            }
+          const ai = await scanWithGemini(imgs, null, apiKey, model);
+          detected = (ai.items || []).map(it => ({
+            name: it.name,
+            qty: it.qty || '1',
+            confidence: it.confidence || 0.8,
+            location: it.location || 'fridge',
+            expiry: sanitizeExpiryDate(it.expiry_date, it.name),
+            brand: it.brand
+          }));
+          if (detected.length === 0) {
+            throw new Error('품목이 하나도 인식되지 않았어요. 사진을 더 선명하게 찍어보세요.');
+          }
+          // 결과 캐시 (이미지 X, 결과만)
+          if (multiHashKey) {
+            cachePutAnalysis(multiHashKey, { detected }).catch(() => {});
           }
         }
 
@@ -7708,7 +7865,6 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         // 각 항목에 'selected' 플래그 추가 (이전엔 모달 DOM의 checkbox로 관리, 이젠 데이터에서)
         detected.forEach(d => { if (d.selected === undefined) d.selected = true; });
         window.__pendingScanItems = detected;
-        window.__pendingScanIsAI = hasKey;
         renderScanResultModal();
       } catch (err) {
         console.error('[Inventory scan failed]', err);
@@ -7986,7 +8142,6 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
 
     function renderScanResultModal() {
       const items = window.__pendingScanItems || [];
-      const isAI = !!window.__pendingScanIsAI;
       const selectedCount = items.filter(d => d.selected).length;
 
       const rowsHtml = items.length === 0 ? `
@@ -7999,7 +8154,7 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
               aria-label="저장 선택"
               style="width:auto; margin:0; transform:scale(1.25); flex-shrink:0;" />
             <span style="font-size:22px; flex-shrink:0;">${FOOD_EMOJI[d.name]||'📦'}</span>
-            <span style="font-size:10.5px; color:var(--muted); flex:1; text-align:right;">${isAI ? `신뢰도 ${Math.round((d.confidence||0)*100)}%` : '모의'}</span>
+            <span style="font-size:10.5px; color:var(--muted); flex:1; text-align:right;">신뢰도 ${Math.round((d.confidence||0)*100)}%</span>
             <button type="button" onclick="removeScanItem(${idx})" aria-label="이 항목 제거"
               style="background:rgba(239,68,68,.15); border:none; color:#fca5a5; width:28px; height:28px; border-radius:6px; font-size:14px; cursor:pointer; flex-shrink:0;">×</button>
           </div>
@@ -8036,7 +8191,7 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
 
       document.getElementById('modalContent').innerHTML = `
         <div class="modal-handle"></div>
-        <div class="modal-title">✨ ${items.length}개 품목 감지 ${isAI ? '(Gemini AI · 통합)' : '(모의)'}</div>
+        <div class="modal-title">✨ ${items.length}개 품목 감지 (Gemini AI · 통합)</div>
         <p style="color:var(--muted); font-size:12px; margin-bottom:10px; line-height:1.55;">
           이름·수량·위치·유통기한을 자유롭게 수정하세요. 체크된 항목만 저장됩니다.
         </p>
@@ -8083,7 +8238,6 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
       if (!items.length) { showToast('저장할 품목이 없어요'); return; }
       saveScannedItems(items);
       window.__pendingScanItems = null;
-      window.__pendingScanIsAI = null;
     }
 
     function saveScannedItems(items) {
@@ -8174,6 +8328,8 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
       }
       const total = state.shopping.filter(s => !s.done).reduce((sum, s) => sum + (s.price || 0), 0);
       document.getElementById('shopTotal').textContent = '₩ ' + total.toLocaleString();
+      const noPrice = state.shopping.filter(s => !s.done && !s.price).length;
+      document.getElementById('shopTotalNote').textContent = noPrice ? `가격을 안 적은 ${noPrice}개는 빠져 있어요. 품목을 눌러 적을 수 있어요.` : '';
 
       // Counts (pending / done / total)
       const pending = state.shopping.filter(s => !s.done).length;
@@ -8183,16 +8339,16 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
         countsEl.textContent = state.shopping.length > 0 ? `(${pending} 남음 · ${done} 완료)` : '';
       }
 
-      // Price compare — 클릭 시 벤더 검색 모달
+      // 쇼핑몰 목록 — 클릭 시 벤더 검색 모달
       const vendors = SHOP_VENDORS;
       document.getElementById('priceCompare').innerHTML = vendors.map(v => `
         <div class="list-item" onclick="openShopVendorSearch(${escapeJsAttr(v.id)})" style="cursor:pointer;">
           <div class="list-icon">${v.emoji}</div>
           <div class="list-main">
             <div class="list-title">${escapeHtml(v.name)}</div>
-            <div class="list-sub">${escapeHtml(v.note)} · 탭하여 검색</div>
+            <div class="list-sub">${escapeHtml(v.note)}</div>
           </div>
-          <div class="list-right" style="font-weight:700;">₩ ${Math.round(total * v.mult).toLocaleString()} <span style="font-size:11px; opacity:.7;">(추정)</span></div>
+          <div class="list-right" style="color:var(--muted); font-size:13px;">🔎 검색 ›</div>
         </div>
       `).join('');
     }
@@ -8200,10 +8356,10 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
     // ─── 벤더 검색 URL 매핑 ───
     // 각 사이트 공식 검색 URL 패턴. 파트너스 API 없이도 외부 브라우저에서 검색 결과 페이지로 이동
     const SHOP_VENDORS = [
-      { id: 'coupang', name: '쿠팡', emoji: '🛍', mult: 1.0, note: '로켓배송', url: (q) => `https://www.coupang.com/np/search?q=${encodeURIComponent(q)}&channel=user` },
-      { id: 'kurly', name: '마켓컬리', emoji: '🥬', mult: 1.1, note: '새벽배송', url: (q) => `https://www.kurly.com/search?sword=${encodeURIComponent(q)}` },
-      { id: 'ssg', name: 'SSG', emoji: '🏪', mult: 0.98, note: '당일배송', url: (q) => `https://www.ssg.com/search.ssg?target=all&query=${encodeURIComponent(q)}` },
-      { id: 'oasis', name: '오아시스', emoji: '🌿', mult: 1.05, note: '유기농', url: (q) => `https://www.oasis.co.kr/product/search/${encodeURIComponent(q)}` }
+      { id: 'coupang', name: '쿠팡', emoji: '🛍', note: '로켓배송', url: (q) => `https://www.coupang.com/np/search?q=${encodeURIComponent(q)}&channel=user` },
+      { id: 'kurly', name: '마켓컬리', emoji: '🥬', note: '새벽배송', url: (q) => `https://www.kurly.com/search?sword=${encodeURIComponent(q)}` },
+      { id: 'ssg', name: 'SSG', emoji: '🏪', note: '당일배송', url: (q) => `https://www.ssg.com/search.ssg?target=all&query=${encodeURIComponent(q)}` },
+      { id: 'oasis', name: '오아시스', emoji: '🌿', note: '유기농', url: (q) => `https://www.oasis.co.kr/product/search/${encodeURIComponent(q)}` }
     ];
 
     function openShopVendorSearch(vendorId) {
@@ -8490,7 +8646,7 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
       showToast('장보기 리스트에 추가');
     }
     function addToShoppingFromInv(name) {
-      state.shopping.push({ id: uid(), name, qty: '1', price: 3000 + Math.floor(Math.random()*5)*1000, done: false });
+      state.shopping.push({ id: uid(), name, qty: '1', price: null, done: false });
       save(); closeModal(); renderShopping();
       showToast(`${name} 장보기에 추가`);
     }
@@ -8706,12 +8862,12 @@ expiry_date는 YYYY-MM-DD 형식 + 반드시 ${today} 또는 이후 날짜.
 - 각 품목 개별 항목으로 분리
 - 수량 단위 그대로 유지 ("두 팩"→"2팩", "5개", "한 모"→"1모")
 - 한국 식재료 이름
-- 가격은 합리적 추정 (원)
+- price 는 문장에서 말한 금액(원)만 숫자로. 말하지 않았으면 null (추측 금지)
 
 JSON 형식:
 {
   "items": [
-    {"name": "우유", "qty": "2팩", "price": 7000}
+    {"name": "우유", "qty": "2팩", "price": null}
   ]
 }`;
           const body = {
@@ -8737,7 +8893,7 @@ JSON 형식:
             const name = m[1].trim();
             const qtyNum = m[2] || '1';
             const unit = m[3] || '';
-            return { name, qty: qtyNum + unit, price: 3000 };
+            return { name, qty: qtyNum + unit, price: null };
           }).filter(Boolean);
         }
 
@@ -8746,7 +8902,7 @@ JSON 형식:
         items.forEach(it => {
           state.shopping.push({
             id: uid(), name: it.name, qty: it.qty || '1',
-            price: it.price || 3000, done: false
+            price: text.includes('원') && it.price > 0 ? Math.round(it.price) : null, done: false
           });
         });
         save(); renderShopping(); renderHome();
@@ -8836,26 +8992,15 @@ JSON 형식:
       const currentNames = new Set(state.inventory.filter(i => !i.consumed).map(i => i.name));
       const missing = staples.filter(s => !currentNames.has(s));
       const picks = missing.slice(0, 4 + Math.floor(Math.random()*3));
-      const prices = { '우유':3500, '계란':5000, '두부':2000, '양파':3000, '현미':7000, '닭가슴살':8000, '김치':6000, '바나나':4000, '사과':5500, '브로콜리':3500 };
       let added = 0;
       picks.forEach(name => {
         if (!state.shopping.find(s => s.name === name && !s.done)) {
-          state.shopping.push({ id: uid(), name, qty: '1', price: prices[name] || 3000, done: false });
+          state.shopping.push({ id: uid(), name, qty: '1', price: null, done: false });
           added++;
         }
       });
       save(); renderShopping(); renderHome();
-      showToast(`AI가 ${added}개 품목을 추가했어요 ✨`);
-    }
-
-    function orderNow() {
-      const pending = state.shopping.filter(s => !s.done);
-      if (pending.length === 0) { showToast('주문할 품목이 없어요'); return; }
-      showToast(`${pending.length}개 품목 주문 시뮬레이션 완료 (실제 파트너스 API 연동 필요)`);
-      setTimeout(() => {
-        pending.forEach(s => s.done = true);
-        save(); renderShopping(); renderHome();
-      }, 1200);
+      showToast(`${added}개 품목을 추가했어요 ✨`);
     }
 
     // ============== RECIPES ==============
@@ -9528,14 +9673,98 @@ JSON 형식:
     function addMissingToShop(items) {
       items.forEach(name => {
         if (!state.shopping.find(s => s.name === name && !s.done)) {
-          state.shopping.push({ id: uid(), name, qty: '1', price: 3000 + Math.floor(Math.random()*5)*1000, done: false });
+          state.shopping.push({ id: uid(), name, qty: '1', price: null, done: false });
         }
       });
       save(); closeModal(); showToast(`${items.length}개 품목 장보기에 추가`);
     }
 
     // ============== REPORT ==============
+    // ─── 7일·30일 영양 리포트 ───
+    // low·high 배수는 analyzeUserPattern(레시피 추천)의 부족·과잉 기준과 같다. 없으면 그쪽은 판정하지 않음
+    const REPORT_LIMITS = { kcal: [0.8, 1.15], p: [0.8, 1.2], c: [0.8, 1.2], f: [0.8, 1.2], fiber: [0.8, null], sodium: [null, 1], sugar: [null, 1] };
+    const REPORT_STATUS = { low: ['부족', '#60a5fa'], ok: ['적정', '#34d399'], high: ['많음', '#f87171'], unknown: ['판단 보류', '#94a3b8'] };
+    const MIN_MEALS_PER_DAY = 2;   // 하루 기록이 이보다 적으면 '부족'이라 단정하지 않는다
+    const MEAL_HISTORY_PAGE = 10;
+    let nutriReportDays = 7;
+    let mealHistoryLimit = MEAL_HISTORY_PAGE;
+
+    // 최근 N일(오늘 제외 — 하루가 안 끝났으므로) 중 기록한 날의 하루 평균. 지난 기록이 없으면 오늘 것만
+    function computeNutriReport(days) {
+      const keys = new Set(Array.from({ length: days }, (_, i) => {
+        const d = new Date(); d.setDate(d.getDate() - i - 1);
+        return localDateKey(d);
+      }));
+      const past = state.meals.filter(m => keys.has(localDateKey(m.consumed_at)));
+      const meals = past.length ? past : state.meals.filter(m => localDateKey(m.consumed_at) === localDateKey());
+      const recordedDays = new Set(meals.map(m => localDateKey(m.consumed_at))).size;
+      const mealsPerDay = recordedDays ? meals.length / recordedDays : 0;
+      const todayOnly = !past.length && meals.length > 0;
+      const target = dailyTargets();
+      const field = { kcal: 'total_kcal', p: 'total_protein_g', c: 'total_carb_g', f: 'total_fat_g', fiber: 'total_fiber_g', sodium: 'total_sodium_mg', sugar: 'total_sugar_g' };
+      const rows = NUTRI_KEYS.map(key => {
+        const avg = recordedDays ? sumNutri(meals, field[key]) / recordedDays : 0;
+        const [low, high] = REPORT_LIMITS[key];
+        const status = high && avg > target[key] * high ? 'high'
+          : todayOnly || mealsPerDay < MIN_MEALS_PER_DAY ? 'unknown'
+          : low && avg < target[key] * low ? 'low' : 'ok';
+        return { key, avg, target: target[key], status };
+      });
+      return { rows, recordedDays, mealsPerDay, todayOnly };
+    }
+
+    function renderNutriReport() {
+      const r = computeNutriReport(nutriReportDays);
+      const tabs = `<div class="tabs">${[7, 30].map(n => `<div class="tab ${n === nutriReportDays ? 'active' : ''}" role="button" tabindex="0" onclick="setNutriReportDays(${n})">${n}일</div>`).join('')}</div>`;
+      const names = (status) => r.rows.filter(x => x.status === status).map(x => NUTRI_LABELS[x.key][0]).join(', ');
+      const high = names('high'), low = names('low');
+      const summary = [high && `<b style="color:#f87171;">많음</b> ${high}`, low && `<b style="color:#60a5fa;">부족</b> ${low}`].filter(Boolean).join(' · ');
+      document.getElementById('nutriReport').innerHTML = tabs + (!r.recordedDays
+        ? '<div style="font-size:13px; color:var(--muted); padding:8px 0;">아직 식사 기록이 없어요. 기록하면 하루 평균 영양을 보여 드려요.</div>'
+        : `
+          <div style="font-size:12px; color:var(--muted); line-height:1.6; margin-bottom:10px;">
+            ${r.todayOnly ? '오늘 기록만으로 계산했어요.' : `최근 ${nutriReportDays}일 중 <b style="color:var(--text);">기록한 ${r.recordedDays}일</b>의 하루 평균 (오늘 제외)`} · 하루 ${fmtServings(r.mealsPerDay)}끼 기록
+          </div>
+          ${summary ? `<div style="font-size:13px; margin-bottom:12px; line-height:1.6;">${summary}</div>` : ''}
+          ${r.rows.map(x => {
+            const [label, unit] = NUTRI_LABELS[x.key], [text, color] = REPORT_STATUS[x.status];
+            return `
+              <div class="nutri-row">
+                <div class="nutri-head">
+                  <span class="nutri-name">${label} <span style="color:${color}; font-size:11px; font-weight:700;">${text}</span></span>
+                  <span class="nutri-val">${Math.round(x.avg).toLocaleString()} / ${x.target.toLocaleString()} ${unit}</span>
+                </div>
+                <div class="nutri-bar"><div class="nutri-fill" style="width:${Math.min(100, x.avg / x.target * 100)}%; background:${color};"></div></div>
+              </div>`;
+          }).join('')}
+          ${r.todayOnly ? '<div style="font-size:11.5px; color:#fcd34d; line-height:1.6; margin-top:8px;">ℹ️ 오늘이 아직 끝나지 않아서 부족한지는 판단하지 않았어요. 내일부터 하루 평균으로 알려 드려요.</div>' : r.mealsPerDay < MIN_MEALS_PER_DAY ? '<div style="font-size:11.5px; color:#fcd34d; line-height:1.6; margin-top:8px;">ℹ️ 하루 기록이 2끼보다 적어서 부족한지는 판단하지 않았어요. 먹은 것을 모두 기록하면 정확해져요.</div>' : ''}
+          <div style="font-size:10.5px; color:var(--muted); line-height:1.5; margin-top:8px;">※ 추정값 기반의 일반 참고용이며 의학적 진단이 아니에요.</div>`);
+    }
+
+    function renderMealHistory() {
+      const from = new Date(); from.setDate(from.getDate() - nutriReportDays); from.setHours(0, 0, 0, 0);
+      const meals = state.meals.filter(m => new Date(m.consumed_at) >= from)
+        .sort((a, b) => new Date(b.consumed_at) - new Date(a.consumed_at));
+      const rest = meals.length - mealHistoryLimit;
+      document.getElementById('mealHistory').innerHTML = !meals.length
+        ? '<div style="font-size:13px; color:var(--muted); padding:8px 0;">이 기간에 기록한 식사가 없어요.</div>'
+        : meals.slice(0, mealHistoryLimit).map(m => mealRowHtml(m, true)).join('')
+          + (rest > 0 ? `<button type="button" class="btn btn-ghost btn-small" onclick="showMoreMeals()" style="margin-top:10px;">더 보기 (${rest}개)</button>` : '');
+    }
+    function setNutriReportDays(days) {
+      nutriReportDays = days;
+      mealHistoryLimit = MEAL_HISTORY_PAGE;
+      renderNutriReport();
+      renderMealHistory();
+    }
+    function showMoreMeals() {
+      mealHistoryLimit += MEAL_HISTORY_PAGE;
+      renderMealHistory();
+    }
+
     function renderReport() {
+      renderNutriReport();
+      renderMealHistory();
       // Week chart - last 7 days kcal
       const days = [];
       for (let i=6; i>=0; i--) {
@@ -9983,7 +10212,7 @@ JSON 형식:
         <button class="btn btn-ghost" onclick="closeModal()">취소</button>
 
         <div style="margin-top:14px; padding:8px 10px; background:rgba(0,0,0,.2); border-radius:8px; font-size:10.5px; color:var(--muted); line-height:1.6;">
-          🔒 모든 데이터는 사용자 기기에만 저장되며 외부로 전송되지 않습니다.
+          🔒 건강 기록은 사용자 기기에만 저장되며 외부로 전송되지 않습니다.
         </div>
       `;
       openModal();
@@ -10099,7 +10328,7 @@ JSON 형식:
         if (isGeminiKey(k)) {
           ks.innerHTML = `<span style="color:#34d399;">✓ 연결됨</span> · <span style="color:var(--muted); font-family:monospace; font-size:11px;">${k.substring(0,8)}...${k.substring(k.length-4)}</span>`;
         } else {
-          ks.innerHTML = '<span style="color:#f87171;">● 미연결 (모의 모드)</span>';
+          ks.innerHTML = '<span style="color:#f87171;">● 미연결 (사진 분석 꺼짐)</span>';
         }
       }
       // 쿠팡 파트너스 워커 URL 상태
@@ -10418,6 +10647,9 @@ JSON 형식:
           <div style="font-size:11px; color:#93c5fd; margin-top:8px; text-align:center; opacity:.8;">
             무료 · Google 계정 필요
           </div>
+          <div style="font-size:11px; color:#fcd34d; margin-top:8px; line-height:1.6;">
+            ⚠️ 무료 키로 보낸 사진과 글은 Google이 제품 개선에 쓰고 사람이 검토할 수도 있어요. 얼굴·서류처럼 민감한 사진은 보내지 마세요. (유료 결제를 켠 키는 제품 개선에 쓰이지 않아요)
+          </div>
           <button type="button" onclick="copyAiStudioUrl()" class="btn btn-ghost btn-small" style="width:100%; margin-top:8px; font-size:11px;">
             📋 URL 복사 (버튼이 안 눌리면)
           </button>
@@ -10426,7 +10658,7 @@ JSON 형식:
         <div class="btn-row">
           <button class="btn btn-ghost" onclick="closeModal()">닫기</button>
         </div>
-        ${state.settings.apiKey ? '<div style="height:8px"></div><button class="btn btn-danger" onclick="clearApiKey()">키 삭제 (모의 모드로 전환)</button>' : ''}
+        ${state.settings.apiKey ? '<div style="height:8px"></div><button class="btn btn-danger" onclick="clearApiKey()">키 삭제 (사진 분석 꺼짐)</button>' : ''}
       `;
       openModal();
       // Start polling to capture input changes (workaround for IME bugs)
@@ -10553,55 +10785,255 @@ JSON 형식:
       save();
       closeModal();
       renderProfile();
-      showToast('API 키 삭제됨 · 모의 모드로 전환');
+      showToast('API 키 삭제됨 · 사진 분석이 꺼졌어요');
     }
 
-    // ============== MANUAL CORRECTION ==============
+    // ============== 영양 입력·수정 (분석 결과 · 직접 입력 · 저장한 식사 공용) ==============
+    // 초안(__nutriDraft)만 고치고 '적용'을 눌러야 반영 — 취소하면 원래 값 그대로
+    const MEAL_TYPES = { breakfast: '🌅 아침', lunch: '🌤 점심', dinner: '🌙 저녁', snack: '🍪 간식' };
+    const LABEL_FIELDS = [
+      ['serving_g', '1인분 양 (g)'], ['kcal', '칼로리 (kcal)'], ['c', '탄수화물 (g)'], ['p', '단백질 (g)'],
+      ['f', '지방 (g)'], ['sugar', '당 (g)'], ['fiber', '섬유질 (g)'], ['sodium', '나트륨 (mg)']
+    ];
+    // 초안 항목 = 음식 항목 + { key 줄 번호와 무관한 식별자, wantG 직접 적은 먹은 양(g), label 직접 적은 1인분 숫자 }
+    // source 'none' = 아직 칼로리를 모르는 음식. 이때 serving_g 100 은 자리표시이며 화면에 보이지 않는다
+    const emptyDraftItem = () => ({ key: uid(), wantG: null, label: {}, name: '', portion: 100, serving_g: 100, serving_guess: true, confidence: 1, gi: 50, source: 'none', ...sumItems([]) });
+
+    // 먹은 양을 g 으로 정함. 1인분이 몇 g인지 모르면 영양은 그대로 두고, 적은 g 에서 1인분 양을 구한다
+    function eatGrams(it, grams) {
+      const item = gramsKnown(it) ? scaleItem(it, grams)
+        : { ...it, portion: grams, serving_g: Math.max(1, Math.round(grams / servingsOf(it))), serving_guess: false };
+      return { ...item, wantG: grams, adjusted: true };
+    }
+    // food 의 영양으로 바꾸되 it 에서 정한 먹은 양(g 으로 적었으면 g, 아니면 인분 수)은 지킴
+    const keepAmount = (food, it) => it.wantG ? eatGrams(food, it.wantG) : scaleItem(food, servingsOf(it) * food.serving_g);
+
+    // 직접 적은 1인분 숫자를 덮어씀. 성분표로 적은 음식이 아니면 1인분 양만 바꿀 때 영양도 같은 비율로
+    function withLabel(it, { serving_g, ...values }) {
+      const one = scaleItem(it, it.serving_g);
+      const sized = !serving_g ? one
+        : { ...(it.source === 'label' ? { ...one, portion: serving_g } : scaleItem(one, serving_g)), serving_g, serving_guess: false };
+      return keepAmount({ ...sized, ...values }, it);
+    }
+    // 영양을 아는 음식(food)으로 채움 — 먹은 양과 미리 적어 둔 숫자는 지킨다
+    function fillDraft(it, food) {
+      const item = { adjusted: it.adjusted, ...keepAmount(food, it), key: it.key };
+      const label = it.source === 'none' ? it.label : {};
+      const source = Object.keys(label).some(k => k !== 'serving_g') ? 'label' : food.source;
+      return { ...withLabel(item, label), label, source };
+    }
+
     function openCorrection() {
       const cur = state.__currentAnalysis;
       if (!cur) { showToast('분석 결과가 없어요'); return; }
-      const m = document.getElementById('modalContent');
-      m.innerHTML = `
+      openNutriEditor({ mode: 'analysis', title: '✏️ 분석 고치기', items: cur.items });
+    }
+    function openManualInput() {
+      openNutriEditor({ mode: 'analysis', title: '✍️ 이름으로 입력', items: [] });
+    }
+    function editMeal(id) {
+      const meal = state.meals.find(m => m.id === id);
+      if (!meal) return;
+      openNutriEditor({ mode: 'meal', title: '✏️ 식사 고치기', mealId: id, mealType: meal.meal_type, items: mealToItems(meal) });
+    }
+
+    function openNutriEditor(draft) {
+      window.__nutriDraft = { ...draft, token: uid(), items: draft.items.length ? draft.items.map(it => ({ ...it, key: uid(), wantG: null, label: {} })) : [emptyDraftItem()] };
+      const d = window.__nutriDraft;
+      document.getElementById('modalContent').innerHTML = `
         <div class="modal-handle"></div>
-        <div class="modal-title">✏️ 인식 수정</div>
-        <p style="color:var(--muted); font-size:13px; margin-bottom:12px;">AI가 틀렸나요? 각 항목을 수정하거나 삭제하세요.</p>
-        <div id="correctionItems">
-          ${cur.items.map((it, idx) => renderCorrectionItem(it, idx)).join('')}
-        </div>
-        <div style="height:8px"></div>
-        <button class="btn btn-ghost" onclick="addCorrectionItem()">+ 음식 추가</button>
-        <div style="height:12px"></div>
+        <div class="modal-title">${d.title}</div>
+        <p style="color:var(--muted); font-size:12.5px; margin-bottom:10px; line-height:1.55;">음식 이름과 먹은 양(인분)을 적으면 <b>1인분 기준</b>으로 영양을 계산해요.</p>
+        ${d.mode === 'meal' ? `
+          <label for="draftMealType">끼니</label>
+          <select id="draftMealType">${Object.entries(MEAL_TYPES).map(([k, v]) => `<option value="${k}" ${k === d.mealType ? 'selected' : ''}>${v}</option>`).join('')}</select>` : ''}
+        <datalist id="foodListCor">${Object.keys(FOOD_DB).map(n => `<option value="${escapeHtml(n)}">`).join('')}</datalist>
+        <div id="draftItems"></div>
+        <button type="button" class="btn btn-ghost btn-small" onclick="addDraftItem()">+ 음식 추가</button>
+        <div id="draftMsg" role="status" style="font-size:12px; color:#fcd34d; line-height:1.6; margin:10px 0;"></div>
         <div class="btn-row">
-          <button class="btn btn-primary" onclick="applyCorrection()">✅ 적용</button>
-          <button class="btn btn-ghost" onclick="closeModal()">취소</button>
-        </div>
-      `;
+          <button type="button" class="btn btn-primary" id="draftApply" onclick="applyNutriDraft()">✅ ${d.mode === 'meal' ? '저장' : '적용'}</button>
+          <button type="button" class="btn btn-ghost" onclick="closeModal()">취소</button>
+        </div>`;
+      renderDraftItems();
       openModal();
     }
 
-    function renderCorrectionItem(it, idx) {
-      return `
-        <div class="list-item" style="flex-wrap:wrap; gap:6px;" data-idx="${idx}">
-          <input type="text" value="${escapeHtml(it.name)}" placeholder="음식 이름" style="flex:1; min-width:120px; margin:0;" class="cor-name" list="foodListCor" />
-          <input type="number" value="${it.portion}" placeholder="g" style="width:80px; margin:0;" class="cor-portion" />
-          <button class="btn btn-ghost btn-small" onclick="removeCorrectionItem(${idx})" style="flex:none;">×</button>
-        </div>
-      `;
+    function renderDraftItems() {
+      const hasKey = isGeminiKey(state.settings.apiKey);
+      document.getElementById('draftItems').innerHTML = window.__nutriDraft.items.map((it, i) => `
+        <div style="padding:12px; background:rgba(0,0,0,.2); border-radius:12px; margin-bottom:10px;">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <input type="text" value="${escapeHtml(it.name)}" placeholder="음식 이름 (예: 마라탕)" aria-label="음식 이름" class="cor-name" list="foodListCor" onchange="draftRename(${i}, this.value)" style="flex:1; min-width:0; margin:0;" />
+            <button type="button" class="btn btn-ghost btn-small" onclick="removeDraftItem(${i})" aria-label="이 음식 빼기" style="flex:none;">×</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px;">
+            ${stepButton(`draftServings(${i}, -1)`, '−', '반 인분 줄이기')}
+            <b id="draftServ_${i}" style="min-width:52px; text-align:center;"></b>
+            ${stepButton(`draftServings(${i}, 1)`, '+', '반 인분 늘리기')}
+            <input type="number" id="draftGram_${i}" min="1" max="3000" inputmode="numeric" aria-label="먹은 양 (g)" onchange="draftGrams(${i}, this.value)" style="width:84px; margin:0 0 0 auto; padding:8px 10px;" /> g
+          </div>
+          <div id="draftInfo_${i}" style="font-size:12px; color:var(--muted); line-height:1.6; margin-top:8px; min-height:38px;"></div>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            ${hasKey ? `<button type="button" class="btn btn-ghost btn-small" onclick="draftAskAI([${i}])" style="font-size:12px;">🤖 AI로 계산</button>` : ''}
+            <button type="button" class="btn btn-ghost btn-small" onclick="toggleDraftLabel(${i})" style="font-size:12px;">📝 성분표 숫자 입력</button>
+          </div>
+          <div id="draftLabel_${i}" style="display:none; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+            ${LABEL_FIELDS.map(([k, label]) => `<label style="font-size:11px; margin:0;">${label}<input type="number" min="0" step="any" inputmode="decimal" data-key="${k}" onchange="draftLabel(${i}, '${k}', this.value)" style="margin:3px 0 0; padding:8px 10px;" /></label>`).join('')}
+            <div style="grid-column:1/-1; font-size:10.5px; color:var(--muted);">제품 뒷면 영양성분표의 <b>1인분(1회 제공량)</b> 숫자를 적어 주세요. 칼로리는 꼭 필요하고, 안 적은 칸은 0으로 기록돼요.</div>
+          </div>
+        </div>`).join('');
+      window.__nutriDraft.items.forEach((_, i) => refreshDraftRow(i));
     }
 
-    function addCorrectionItem() {
-      if (!state.__currentAnalysis) return;
-      state.__currentAnalysis.items.push({ name: '', portion: 100, kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sodium: 0, sugar: 0, confidence: 1, gi: 50 });
-      openCorrection();
+    // 입력칸·버튼은 그대로 두고 숫자만 갱신 — 입력 중 포커스와 탭이 끊기지 않게
+    function refreshDraftRow(i) {
+      const it = window.__nutriDraft.items[i];
+      const known = it.source !== 'none';
+      const one = scaleItem(it, it.serving_g);
+      const labelValue = (k) => !known ? (it.label[k] ?? '') : k === 'serving_g' && it.serving_guess ? '' : round1(one[k]);
+      document.getElementById('draftServ_' + i).textContent = !known && it.wantG ? '— 인분' : `${fmtServings(servingsOf(it))}인분`;
+      document.getElementById('draftGram_' + i).value = it.wantG || (gramsKnown(it) ? it.portion : '');
+      document.querySelectorAll(`#draftLabel_${i} input`).forEach(el => { el.value = labelValue(el.dataset.key); });
+      const hasKey = isGeminiKey(state.settings.apiKey);
+      const unknownHint = Object.keys(it.label).length
+        ? (hasKey ? '적용을 누르면 적은 숫자는 그대로 두고 나머지를 AI가 계산해요.' : '칼로리(kcal)도 적어 주세요.')
+        : hasKey ? '내장 목록에 없는 음식이에요. 적용을 누르면 AI가 1인분 영양을 계산해요.'
+        : '내장 목록에 없는 음식이에요. 성분표 숫자를 적거나, 비슷한 음식 이름으로 바꿔 주세요.';
+      document.getElementById('draftInfo_' + i).innerHTML = known
+        ? `<b>${servingText(it)}</b> · ${nutriLine(one)}`
+        : (it.name ? unknownHint : '음식 이름을 적어 주세요.');
     }
 
-    function removeCorrectionItem(idx) {
-      state.__currentAnalysis.items.splice(idx, 1);
-      openCorrection();
+    function setDraftItem(i, item) {
+      const d = window.__nutriDraft;
+      window.__nutriDraft = { ...d, items: d.items.map((x, k) => k === i ? item : x) };
+      refreshDraftRow(i);
+    }
+    function setDraftMsg(text) {
+      const el = document.getElementById('draftMsg');
+      if (el) el.textContent = text;
+    }
+    function addDraftItem() {
+      const d = window.__nutriDraft;
+      window.__nutriDraft = { ...d, items: [...d.items, emptyDraftItem()] };
+      renderDraftItems();
+    }
+    function removeDraftItem(i) {
+      const d = window.__nutriDraft;
+      window.__nutriDraft = { ...d, items: d.items.filter((_, k) => k !== i) };
+      renderDraftItems();
+    }
+    function draftRename(i, value) {
+      const it = window.__nutriDraft.items[i];
+      const name = String(value || '').trim().substring(0, 50);
+      if (name === it.name) return;
+      if (it.source === 'label') {   // 직접 적은 숫자는 이름을 고쳐도 지우지 않는다
+        setDraftItem(i, { ...it, name });
+        if (it.name) setDraftMsg('직접 적은 성분표 숫자는 그대로 두었어요. 다른 음식이면 ×로 빼고 새로 추가해 주세요.');
+      } else if (FOOD_DB[name]) setDraftItem(i, fillDraft(it, itemFromDB(name, 1)));
+      else if (it.source === 'none') setDraftItem(i, { ...it, name });
+      else setDraftItem(i, { ...scaleItem(emptyDraftItem(), 100 * servingsOf(it)), name, key: it.key, wantG: it.wantG });
+    }
+    function draftServings(i, dir) {
+      const it = window.__nutriDraft.items[i];
+      setDraftItem(i, { ...scaleItem(it, stepServings(servingsOf(it), dir) * it.serving_g), wantG: null, adjusted: true });
+    }
+    function draftGrams(i, value) {
+      const it = window.__nutriDraft.items[i];
+      const grams = Math.round(safeNum(value, 0, 3000, 0));
+      if (!grams) { refreshDraftRow(i); return; }
+      setDraftItem(i, it.source === 'none' ? { ...it, wantG: grams } : eatGrams(it, grams));
+    }
+    function toggleDraftLabel(i, open) {
+      const el = document.getElementById('draftLabel_' + i);
+      el.style.display = open || el.style.display === 'none' ? 'grid' : 'none';
+    }
+    // 성분표의 1인분 숫자 하나를 바꿈. 칼로리를 적기 전에는 '모르는 음식'으로 두어 0kcal 로 저장되지 않게 한다
+    function draftLabel(i, key, value) {
+      const it = window.__nutriDraft.items[i];
+      const v = safeNum(value, 0, key === 'sodium' ? 20000 : 5000, 0);
+      const blank = String(value).trim() === '' || (key === 'serving_g' && v < 1);
+      const { [key]: _, ...rest } = it.label;
+      const typed = { [key]: key === 'serving_g' ? Math.round(v) : v };
+      const label = blank ? rest : { ...rest, ...typed };
+      if (it.source !== 'none') {
+        if (blank) { refreshDraftRow(i); return; }   // 빈칸은 0이 아니라 원래 값
+        setDraftItem(i, { ...withLabel(it, typed), label, source: key === 'serving_g' ? it.source : 'label' });
+      } else if (label.kcal === undefined) setDraftItem(i, { ...it, label });
+      else setDraftItem(i, { ...withLabel({ ...it, source: 'label' }, label), label });
+    }
+
+    // 고른 음식들의 1인분 영양을 AI 로 채움. 전부 채웠을 때만 true
+    async function draftAskAI(indexes) {
+      const start = window.__nutriDraft;
+      const targets = indexes.filter(i => start.items[i] && start.items[i].name);
+      if (!targets.length) { setDraftMsg('음식 이름을 먼저 적어 주세요.'); return false; }
+      if (start.busy) return false;
+      const asked = targets.map(i => start.items[i]);
+      const names = asked.map(it => it.name);
+      const applyBtn = document.getElementById('draftApply');
+      window.__nutriDraft = { ...start, busy: true };
+      applyBtn.disabled = true;
+      setDraftMsg(`🤖 ${names.join(', ')}의 1인분 영양을 계산하고 있어요…`);
+      let got = [], reason = '';
+      try { got = await aiNutritionByName(names); }
+      catch (e) { reason = e.message || String(e); console.warn('[nutri by name]', reason); }
+      applyBtn.disabled = false;
+      if (window.__nutriDraft.token !== start.token) return false;
+      window.__nutriDraft = { ...window.__nutriDraft, busy: false };
+      if (!document.getElementById('modalBackdrop').classList.contains('active') || !applyBtn.isConnected) return false;   // 계산 중에 닫음
+      const typing = document.activeElement;
+      if (typing && typing.closest('#draftItems')) typing.blur();   // 적던 칸을 먼저 반영
+      const edited = window.__nutriDraft.items !== start.items;
+      const missed = asked.filter((was, k) => {
+        const idx = window.__nutriDraft.items.findIndex(x => x.key === was.key);
+        const it = window.__nutriDraft.items[idx];
+        if (!it || it.name !== was.name) return false;   // 그 사이 빼거나 이름을 바꿈
+        if (it.label !== was.label && it.source !== 'none') return false;   // 그 사이 직접 적은 숫자를 지킴
+        if (got[k]) { setDraftItem(idx, fillDraft(it, got[k])); return false; }
+        if (it.source === 'none') toggleDraftLabel(idx, true);
+        return true;
+      });
+      setDraftMsg(missed.length
+        ? `⚠️ ${missed.map(it => it.name).join(', ')}의 영양을 계산하지 못했어요${reason ? ` — ${reason}` : ''}. 성분표 숫자를 적거나 이름을 바꿔 주세요.`
+        : edited ? '계산하는 동안 바꾼 내용이 있어요. 확인한 뒤 다시 눌러 주세요.' : '');
+      return !missed.length && !edited;
+    }
+
+    async function applyNutriDraft() {
+      const unknownOf = (d) => d.items.map((it, i) => it.name && it.source === 'none' ? i : -1).filter(i => i >= 0);
+      const token = window.__nutriDraft.token;
+      const unknown = unknownOf(window.__nutriDraft);
+      if (window.__nutriDraft.busy) return;
+      if (window.__nutriDraft.items.some(it => !it.name && (it.source !== 'none' || it.wantG || Object.keys(it.label).length))) {
+        setDraftMsg('⚠️ 이름이 빈 음식이 있어요. 이름을 적거나 ×로 빼 주세요.');
+        return;
+      }
+      if (unknown.length && !isGeminiKey(state.settings.apiKey)) {
+        unknown.forEach(i => toggleDraftLabel(i, true));
+        setDraftMsg(`⚠️ ${unknown.map(i => window.__nutriDraft.items[i].name).join(', ')}은(는) 내장 목록에 없어요. 성분표 숫자(칼로리만이라도)를 적거나, 비슷한 음식 이름으로 바꾸거나, 프로필에서 Gemini 키를 연결해 주세요.`);
+        return;
+      }
+      if (unknown.length && !(await draftAskAI(unknown))) return;
+      const d = window.__nutriDraft;
+      if (d.token !== token || unknownOf(d).length) return;
+      const items = d.items.filter(it => it.name).map(({ key, wantG, label, ...it }) => it);
+      if (!items.length) { setDraftMsg('음식을 하나 이상 적어 주세요.'); return; }
+      if (d.mode === 'meal') {
+        updateMeal(d.mealId, items, document.getElementById('draftMealType').value);
+        closeModal();
+        showToast('식사를 고쳤어요 ✓');
+        return;
+      }
+      setAnalysisItems(items);
+      closeModal();
+      document.getElementById('analysisResult').scrollIntoView({ block: 'start' });
+      showToast('영양을 계산했어요 ✓');
     }
 
     // ─── 사용자 보정 학습 ───
-    // 사용자가 AI 추정 portion을 자주 보정하면 "이 사용자는 이 음식을 ~g으로 먹는다" 학습
+    // 사용자가 먹은 양을 고쳐 저장하면 "이 사용자는 이 음식을 ~g으로 먹는다" 학습
     // 가중평균(EMA)으로 누적 — 최신 보정에 더 큰 가중치
     function ensureLearnedFields() {
       if (!state.profile) return;
@@ -10611,84 +11043,132 @@ JSON 형식:
       ensureLearnedFields();
       const key = String(name || '').trim();
       if (!key || !portion || portion < 5 || portion > 3000) return;
-      const prev = state.profile.foodPortionLearned[key];
+      const saved = state.profile.foodPortionLearned[key];
+      const prev = saved && saved.byUser ? saved : null;
       // EMA: alpha=0.5 (최근값에 50% 가중)
       const next = prev
-        ? { portion: Math.round(prev.portion * 0.5 + portion * 0.5), count: (prev.count || 1) + 1, updatedAt: Date.now() }
-        : { portion: Math.round(portion), count: 1, updatedAt: Date.now() };
+        ? { portion: Math.round(prev.portion * 0.5 + portion * 0.5), count: (prev.count || 1) + 1, updatedAt: Date.now(), byUser: true }
+        : { portion: Math.round(portion), count: 1, updatedAt: Date.now(), byUser: true };
       state.profile.foodPortionLearned[key] = next;
     }
     function getLearnedPortion(name) {
       ensureLearnedFields();
       const v = state.profile.foodPortionLearned[String(name || '').trim()];
-      return v && v.portion > 0 ? v.portion : null;
+      // byUser 가 없는 예전 값은 고치지 않은 사진 속 양까지 섞여 있어 1인분 대신 쓰지 않는다
+      return v && v.byUser && v.portion > 0 ? v.portion : null;
     }
 
-    function applyCorrection() {
-      const cur = state.__currentAnalysis;
-      const nameInputs = document.querySelectorAll('.cor-name');
-      const portionInputs = document.querySelectorAll('.cor-portion');
-      const newItems = [];
-      for (let i = 0; i < nameInputs.length; i++) {
-        const name = nameInputs[i].value.trim();
-        const portion = parseInt(portionInputs[i].value) || 100;
-        if (!name) continue;
-        // Look up in FOOD_DB first, else use existing AI data
-        if (FOOD_DB[name]) {
-          const db = FOOD_DB[name];
-          const mult = portion / 100;
-          newItems.push({
-            name, portion, confidence: 1.0,
-            kcal: db.kcal * mult, p: db.p * mult, c: db.c * mult, f: db.f * mult,
-            fiber: db.fiber * mult, sodium: db.sodium * mult, sugar: db.sugar * mult,
-            gi: db.gi
-          });
-        } else {
-          // Keep AI values if name didn't change, else approximate
-          const existing = cur.items[i];
-          if (existing && existing.name === name) {
-            const mult = portion / (existing.portion || 100);
-            newItems.push({
-              ...existing, name, portion,
-              kcal: (existing.kcal || 0) * mult, p: (existing.p || 0) * mult,
-              c: (existing.c || 0) * mult, f: (existing.f || 0) * mult,
-              fiber: (existing.fiber || 0) * mult, sodium: (existing.sodium || 0) * mult,
-              sugar: (existing.sugar || 0) * mult, confidence: 1.0
-            });
-          } else {
-            // Unknown food: estimate ~100kcal/100g generic
-            const mult = portion / 100;
-            newItems.push({
-              name, portion, confidence: 1.0,
-              kcal: 150 * mult, p: 5 * mult, c: 20 * mult, f: 5 * mult,
-              fiber: 1 * mult, sodium: 100 * mult, sugar: 3 * mult, gi: 50
-            });
-          }
-        }
-      }
-      if (newItems.length === 0) { showToast('최소 1개 음식이 필요해요'); return; }
-      // 사용자 보정 학습 — 다음 분석 시 자동 적용 (state.profile.foodPortionLearned)
-      newItems.forEach(it => learnFoodPortion(it.name, it.portion));
-      const total = { kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sodium: 0, sugar: 0 };
-      newItems.forEach(it => {
-        total.kcal += it.kcal; total.p += it.p; total.c += it.c; total.f += it.f;
-        total.fiber += it.fiber; total.sodium += it.sodium; total.sugar += it.sugar;
-      });
-      const scores = calcScoresV2(total, state.profile.goal, newItems);
-      const emoji = FOOD_EMOJI[newItems[0].name] || '🍽';
-      cur.items = newItems; cur.total = total; cur.scores = scores; cur.emoji = emoji;
-      save();   // 학습 데이터 영구 저장
-      document.getElementById('analysisResult').innerHTML = renderAnalysis(newItems, total, scores, emoji, cur.imgDataUrl);
-      closeModal();
-      showToast('수정 완료 ✓ — 다음 분석에 학습 반영');
-    }
-
-    function openManualInput(imgHint) {
-      state.__currentAnalysis = {
-        items: [{ name: '', portion: 100, kcal: 0, p: 0, c: 0, f: 0, fiber: 0, sodium: 0, sugar: 0, confidence: 1, gi: 50 }],
-        total: {}, scores: {}, emoji: '🍽', imgDataUrl: imgHint
+    // ============== 저장한 식사 — 보기·고치기·삭제 ==============
+    // 식사 기록에 넣을 영양 필드. 음식별 값도 남겨 나중에 다시 고칠 수 있게 한다
+    function mealNutrition(items) {
+      const t = sumItems(items);
+      const scores = calcScoresV2(t, state.profile.goal, items);
+      return {
+        items: items.map(it => ({
+          name: it.name, portion_g: it.portion, serving_g: it.serving_g, gi: it.gi, source: it.source,
+          ...(it.serving_guess ? { serving_guess: true } : {}),
+          ...Object.fromEntries(NUTRI_KEYS.map(k => [k, round1(it[k])]))
+        })),
+        total_kcal: t.kcal, total_protein_g: t.p, total_carb_g: t.c, total_fat_g: t.f,
+        total_fiber_g: t.fiber, total_sodium_mg: t.sodium, total_sugar_g: t.sugar,
+        score_diet: scores.diet, score_diabetes: scores.diabetes, score_muscle: scores.muscle
       };
-      openCorrection();
+    }
+
+    const isOldMeal = (meal) => !(meal.items || []).every(it => it.serving_g > 0 && Number.isFinite(it.kcal));
+
+    // 저장된 식사 → 편집용 항목. 예전 기록은 음식별 값이 없어 합계를 양(g) 비율로 나눈다
+    function mealToItems(meal) {
+      const src = meal.items || [];
+      if (!isOldMeal(meal)) return src.map(({ portion_g, ...it }) => ({ ...it, serving_g: Number(it.serving_g), portion: Number(portion_g) || Number(it.serving_g), confidence: 1 }));
+      const grams = (it) => safeNum(it.portion_g, 1, 3000, 100);
+      const sumG = src.reduce((s, it) => s + grams(it), 0);
+      const total = { kcal: meal.total_kcal, p: meal.total_protein_g, c: meal.total_carb_g, f: meal.total_fat_g, fiber: meal.total_fiber_g, sodium: meal.total_sodium_mg, sugar: meal.total_sugar_g };
+      return src.map(it => ({
+        name: it.name, portion: grams(it), serving_g: (SERVING_DB[it.name] || [grams(it)])[0], serving_guess: !SERVING_DB[it.name],
+        gi: (FOOD_DB[it.name] || { gi: 50 }).gi, confidence: 1, source: 'old',
+        ...Object.fromEntries(NUTRI_KEYS.map(k => [k, (Number(total[k]) || 0) * grams(it) / sumG]))
+      }));
+    }
+
+    const mealNames = (m) => (m.items || []).map(i => i.name).join(', ') || '식사';
+
+    // 홈·리포트 공용 식사 한 줄 — 누르면 영양 분석이 열린다
+    function mealRowHtml(m, showDate) {
+      const at = new Date(m.consumed_at);
+      const time = at.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      const day = showDate ? at.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' }) + ' ' : '';
+      return `
+        <div class="list-item" role="button" tabindex="0" onclick="openMealDetail(${escapeJsAttr(m.id)})" onkeydown="if (event.key === 'Enter') this.click()" style="cursor:pointer;">
+          <div class="list-icon">${escapeHtml(m.emoji || '🍽')}</div>
+          <div class="list-main">
+            <div class="list-title">${escapeHtml(mealNames(m))}</div>
+            <div class="list-sub">${day}${time} · ${Math.round(m.total_kcal || 0)} kcal</div>
+          </div>
+          <div class="list-right">
+            <span class="list-tag ${m.score_diet >= 70 ? 'tag-expire-ok' : m.score_diet >= 50 ? 'tag-expire-near' : 'tag-expire-soon'}">${Number(m.score_diet) || 0}점</span>
+            <span style="color:var(--muted);">›</span>
+          </div>
+        </div>`;
+    }
+
+    // 하루 목표 — 홈·리포트와 같은 기준
+    function dailyTargets() {
+      const p = state.profile || {};
+      return { kcal: p.targetKcal || 2000, p: p.targetProtein || 60, c: p.targetCarb || 250, f: p.targetFat || 55, fiber: 25, sodium: 2000, sugar: 50 };
+    }
+    const NUTRI_LABELS = { kcal: ['칼로리', 'kcal'], p: ['단백질', 'g'], c: ['탄수화물', 'g'], f: ['지방', 'g'], fiber: ['섬유질', 'g'], sodium: ['나트륨', 'mg'], sugar: ['당', 'g'] };
+
+    function openMealDetail(id) {
+      const meal = state.meals.find(m => m.id === id);
+      if (!meal) return;
+      const items = mealToItems(meal);
+      const total = sumItems(items);
+      const target = dailyTargets();
+      document.getElementById('modalContent').innerHTML = `
+        <div class="modal-handle"></div>
+        <div class="modal-title">${escapeHtml(meal.emoji || '🍽')} ${escapeHtml(mealNames(meal))}</div>
+        <p style="color:var(--muted); font-size:12.5px; margin-bottom:10px;">${MEAL_TYPES[meal.meal_type] || ''} · ${new Date(meal.consumed_at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+        <div style="padding:12px; background:rgba(16,185,129,.08); border-radius:12px;">
+          <div style="font-size:13px; font-weight:800; margin-bottom:6px;">이번 식사 합계 <span style="color:var(--muted); font-weight:400; font-size:11px;">(하루 목표 대비)</span></div>
+          ${NUTRI_KEYS.map(k => `
+            <div style="display:flex; justify-content:space-between; font-size:12.5px; padding:3px 0;">
+              <span style="color:var(--muted);">${NUTRI_LABELS[k][0]}</span>
+              <span><b>${Math.round(total[k]).toLocaleString()}</b> ${NUTRI_LABELS[k][1]} <span style="color:var(--muted); font-size:11px;">${Math.round(total[k] / target[k] * 100)}%</span></span>
+            </div>`).join('')}
+        </div>
+        ${items.some(it => it.source === 'old') ? '<div style="font-size:11.5px; color:#fcd34d; margin-top:10px; line-height:1.6;">ℹ️ 예전 기록이라 음식별 값이 없어서, 합계를 양(g) 비율로 나눈 추정값이에요.</div>' : ''}
+        ${items.length ? renderServingTable(items, false) : ''}
+        <div style="height:12px"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" onclick="editMeal(${escapeJsAttr(id)})">✏️ 고치기</button>
+          <button type="button" class="btn btn-ghost" onclick="deleteMeal(${escapeJsAttr(id)})" style="color:#fca5a5;">🗑 삭제</button>
+        </div>
+        <div style="height:8px"></div>
+        <button type="button" class="btn btn-ghost" onclick="closeModal()">닫기</button>`;
+      openModal();
+    }
+
+    function refreshMealViews() {
+      renderHome();
+      if (document.getElementById('screen-report').classList.contains('active')) renderReport();
+    }
+    function updateMeal(id, items, mealType) {
+      const emoji = FOOD_EMOJI[items[0].name];
+      state.meals = state.meals.map(m => m.id === id
+        ? { ...m, ...mealNutrition(items), meal_type: MEAL_TYPES[mealType] ? mealType : m.meal_type, emoji: emoji || m.emoji }
+        : m);
+      save();
+      refreshMealViews();
+    }
+    function deleteMeal(id) {
+      const meal = state.meals.find(m => m.id === id);
+      if (!meal || !confirm(`"${mealNames(meal)}" 기록을 삭제할까요?\n되돌릴 수 없어요.`)) return;
+      state.meals = state.meals.filter(m => m.id !== id);
+      save();
+      closeModal();
+      refreshMealViews();
+      showToast('식사 기록을 삭제했어요');
     }
 
     // ============== FAVORITES ==============
@@ -11733,7 +12213,7 @@ JSON 형식:
           <p class="terms-p">
             ① AI 음식 사진 분석 및 영양소 추정<br>
             ② 식단·체중·칼로리 기록 및 통계<br>
-            ③ 장보기 리스트 관리 및 가격 비교<br>
+            ③ 장보기 리스트 관리 및 쇼핑몰 검색<br>
             ④ 음성 입력 기록 (Pro)<br>
             ⑤ 복용약·음식 상호작용 경고 (Pro)<br>
             ⑥ 건강 리포트, 레시피 추천<br>
@@ -11762,7 +12242,7 @@ JSON 형식:
           <p class="terms-p">
             ① <b>Free 플랜</b>: 영구 무료<br>
             　• 일일 사진 분석 ${FREE_DAILY_PHOTO_LIMIT}회<br>
-            　• 장보기 리스트 30개 제한<br>
+            　• 장보기 리스트 무제한<br>
             　• 기본 영양 계산·통계<br>
             ② <b>Pro 30일 이용권</b>: <b style="color:#fcd34d;">5,900원</b> (VAT 포함)<br>
             　• 결제 즉시 활성화 · <b>자동 갱신 없음</b><br>
@@ -11866,7 +12346,7 @@ JSON 형식:
 
         <div style="padding:12px; background:linear-gradient(135deg, rgba(16,185,129,.12), rgba(6,182,212,.05)); border:1px solid rgba(16,185,129,.25); border-radius:10px; margin-bottom:14px; font-size:12px; line-height:1.7;">
           ✅ <strong style="color:var(--text);">Local-First 설계</strong><br>
-          <span style="color:#6ee7b7;">모든 개인 건강 데이터는 기본적으로 사용자 기기에만 저장됩니다. 회사 서버에는 저장되지 않습니다.</span>
+          <span style="color:#6ee7b7;">모든 개인 건강 데이터는 기본적으로 사용자 기기에만 저장됩니다. 회사 서버에는 저장되지 않습니다. 다만 AI 분석에 쓰는 사진·문장은 Google로 전송됩니다(제3조 ②).</span>
         </div>
 
         <div style="max-height:55vh; overflow-y:auto; font-size:13px; line-height:1.7; color:var(--text); padding-right:4px;">
@@ -11887,9 +12367,9 @@ JSON 형식:
             ① <b>필수 정보</b>:<br>
             　• 닉네임(프로필명), 연령대, 성별<br>
             　• 키, 체중, 건강 목표(감량·유지·증량)<br>
-            ② <b>선택 정보 (Pro 사용 시)</b>:<br>
-            　• 음식 사진 (분석 즉시 폐기, 저장 안 함)<br>
-            　• 음성 녹음 (텍스트 변환 즉시 폐기)<br>
+            ② <b>선택 정보 (해당 기능을 쓸 때만)</b>:<br>
+            　• 음식·냉장고 사진 (앱과 회사 서버에 저장하지 않음 — 분석을 위해 Google로 전송, 제3조 ②)<br>
+            　• 음성 (앱은 녹음을 저장하지 않음 — 글자로 바꾸는 일은 이용자의 브라우저가 처리하며, 브라우저 회사의 서버로 전송될 수 있음)<br>
             　• 직접 입력한 건강 기록 (체중·공복혈당 등, 기기 로컬 저장)<br>
             ③ <b>자동 수집 정보</b>:<br>
             　• 기기 정보(OS, 브라우저), 서비스 이용 기록(익명)<br>
@@ -11904,8 +12384,11 @@ JSON 형식:
           <p class="terms-p">
             ① <b>사용자 기기 (기본)</b>:<br>
             　• localStorage, IndexedDB에 암호화 없이 저장(기기 접근 시만 열람 가능)<br>
-            ② <b>외부 API 일회성 전송</b>:<br>
-            　• Google Gemini API: 이미지/텍스트 분석 시 즉시 전송·폐기 (Google 정책 준수)<br>
+            ② <b>Google Gemini API (이용자 본인의 키로 전송)</b>:<br>
+            　• 음식·냉장고 사진과, 말하거나 적은 음식·장보기 내용을 분석할 때 Google로 전송합니다.<br>
+            　• <b>무료 키</b>: Google이 보낸 내용과 분석 결과를 <b>제품 개선에 사용</b>하며, <b>사람이 검토</b>할 수 있습니다. 얼굴·서류 등 민감한 내용은 보내지 마세요.<br>
+            　• <b>유료 결제를 켠 키</b>: 제품 개선에 쓰이지 않으며, 부정 사용 확인을 위해 일정 기간 기록될 수 있습니다.<br>
+            　• 자세한 내용: Gemini API 추가 서비스 약관 (ai.google.dev/gemini-api/terms)<br>
             ③ <b>회사 서버 (Cloudflare)</b>:<br>
             　• 이용권 확인·복원을 위한 <b>주문 기록</b>(제2조 ④의 결제 정보)만 저장합니다.<br>
             　• 식사·건강 기록과 프로필은 <b>저장하지 않습니다</b>.
@@ -11932,8 +12415,8 @@ JSON 형식:
           <h4 class="terms-h4">제6조 (개인정보 처리 위탁)</h4>
           <p class="terms-p">
             ① <b>Google LLC (Gemini API)</b>: AI 음식·음성 분석 처리<br>
-            　• 위탁 항목: 식사 이미지, 음성 텍스트<br>
-            　• 보유 기간: 즉시 폐기 (Google 정책)<br>
+            　• 위탁 항목: 음식·냉장고 사진, 말하거나 적은 음식·장보기 내용<br>
+            　• 보유 기간: Google 정책에 따름 (제3조 ② 참고)<br>
             ② <b>토스페이먼츠 주식회사</b>: 결제·취소 처리<br>
             　• 위탁 항목: 주문번호, 상품명, 금액, 이용자가 결제창에 입력한 결제 정보<br>
             　• 보유 기간: 관련 법령 및 토스페이먼츠 정책<br>
@@ -12104,14 +12587,14 @@ JSON 형식:
       const isEn = lang === 'en';
       const m = document.getElementById('modalContent');
       const sections = isEn ? [
-        { icon: '📸', title: 'Analyze Meals', body: 'Take a photo or use voice — AI estimates nutrition. You can correct it (✏️ Fix) and the app learns your portion preferences.' },
+        { icon: '📸', title: 'Analyze Meals', body: 'Use a photo, voice or the food name — nutrition is estimated per serving. Adjust servings and the app learns your portions. Tap a saved meal to edit or delete it.' },
         { icon: '🧊', title: 'Fridge Inventory', body: 'Use 📸 Scan with multiple photos to capture different fridge sections. Expiry dashboard highlights items to use soon.' },
         { icon: '🛒', title: 'Smart Shopping', body: 'Auto-grouped by store aisle (vegetables → fruits → protein → grains → dairy → condiments). Voice input also supported.' },
         { icon: '👩‍🍳', title: 'Recipes (80)', body: 'Personalized by your nutrition gaps, allergies, expiring items. Search by name/ingredient/time. ⭐ rate to learn your taste.' },
         { icon: '❤️', title: 'Health & Goals', body: 'Log weight, blood sugar, exercise. Set targets — charts show progress and alerts when off-track.' },
         { icon: '⌨️', title: 'Keyboard Shortcuts', body: '1~5 to switch tabs · R = report · P = profile · / = recipe search · Esc = close modal' }
       ] : [
-        { icon: '📸', title: '음식 분석', body: '사진 촬영 또는 음성으로 입력 — AI가 영양을 추정합니다. ✏️ 수정으로 보정하면 다음 분석에 자동 반영(학습)됩니다.' },
+        { icon: '📸', title: '음식 분석', body: '사진·음성·이름으로 입력하면 1인분 기준으로 영양을 추정합니다. 먹은 양(인분)을 고쳐 저장하면 다음 분석에 반영되고, 저장한 식사도 눌러서 고치거나 삭제할 수 있어요.' },
         { icon: '🧊', title: '냉장고 재고', body: '📸 스캔에서 여러 장의 사진을 추가하면 다른 구역도 통합 분석합니다. 만료 대시보드로 사용해야 할 재료를 한눈에 확인.' },
         { icon: '🛒', title: '스마트 장보기', body: '마트 동선 순서로 자동 그룹화 (채소 → 과일 → 단백질 → 곡류 → 유제품 → 양념). 음성 입력도 지원.' },
         { icon: '👩‍🍳', title: '레시피 80개', body: '영양 부족·알레르기·만료 임박을 반영한 개인화 추천. 이름/재료/시간으로 검색. ⭐ 평가로 추천이 학습됩니다.' },

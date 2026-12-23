@@ -17,7 +17,7 @@
 ### 💎 요금제
 | 플랜 | 가격 | 기능 |
 |---|---|---|
-| Free | 0원 | 일일 사진 분석 5회, 장보기 30개 |
+| Free | 0원 | 일일 사진 분석 5회, 장보기 무제한 |
 | Pro 월간 | 5,900원/월 | 무제한 사진 분석 + 음성 기록 + **약물-음식 상호작용 경고** |
 | Pro 연간 | 49,000원/년 | 월 4,083원 상당 (31% 할인) |
 
@@ -151,12 +151,12 @@ python3 -m http.server 8765
 |---|---|
 | Flutter 앱 | 반응형 HTML + CSS (모바일 최적화, 480px 고정폭) |
 | FastAPI Core | LocalStorage + IndexedDB + JS 상태 관리 |
-| Claude Vision + YOLOv8 | **Gemini 2.5 Flash Vision** (사용자 본인 키, 헤더 인증) + mock 폴백 |
+| Claude Vision + YOLOv8 | **Gemini 2.5 Flash Vision** (사용자 본인 키, 헤더 인증) — 키가 없으면 이름으로 입력 |
 | PostgreSQL (meals/inventory) | `state.meals`, `state.inventory` |
 | TimescaleDB (nutrition_ts/health_ts) | 시간 기반 배열 + 일별 aggregation |
 | Qdrant (벡터 검색) | 태그 + 재료 교집합 + **사용자 보정 학습** (EMA) |
 | Redis (큐) | setTimeout · 분석 캐시 (IndexedDB 30일 TTL) |
-| 토스페이먼츠/쿠팡 API | 벤더 시뮬레이션 (쿠팡/컬리/SSG/오아시스) |
+| 토스페이먼츠/쿠팡 API | 토스 결제창 + 쇼핑몰 검색 링크 (쿠팡/컬리/SSG/오아시스) |
 | CGM 연동 | "준비 중" 표시 (실제 연결은 네이티브 앱 필요) |
 
 **실제 프로덕션 전환 시**: `state.meals.push()` → `await fetch('/v1/meals', ...)` 같은 API 호출로 교체.
