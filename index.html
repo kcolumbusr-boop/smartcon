@@ -1277,13 +1277,13 @@
       <div class="card-title">연동 & 설정</div>
       <div class="list-item">
         <div class="list-icon">🩸</div>
-        <div class="list-main"><div class="list-title">CGM 혈당 연동</div><div class="list-sub">Pro 기능</div></div>
-        <span class="badge badge-pro">PRO</span>
+        <div class="list-main"><div class="list-title">CGM 혈당 연동</div><div class="list-sub">연속혈당측정기 연결</div></div>
+        <span class="badge badge-free">준비 중</span>
       </div>
       <div class="list-item">
         <div class="list-icon">⌚</div>
         <div class="list-main"><div class="list-title">애플/삼성 헬스</div><div class="list-sub">체중·활동량 자동 수집</div></div>
-        <button class="btn btn-ghost btn-small" onclick="showToast('데모 모드: 연동 시뮬레이션 완료')">연결</button>
+        <span class="badge badge-free">준비 중</span>
       </div>
       <div class="list-item">
         <div class="list-icon">🔔</div>
@@ -1393,8 +1393,7 @@
             <div class="plan-feat">✓ BMI·칼로리 계산</div>
             <div class="plan-feat">✓ 데이터 내보내기</div>
             <div class="plan-feat plan-feat-off">✗ 음성 기록</div>
-            <div class="plan-feat plan-feat-off">✗ CGM 연동</div>
-            <div class="plan-feat plan-feat-off">✗ AI 심층 리포트</div>
+            <div class="plan-feat plan-feat-off">✗ 복용약 상호작용 경고</div>
           </div>
           <button class="btn btn-ghost btn-small" id="freePlanBtn" onclick="showToast(isProActive() ? '지금은 Pro 이용 중이에요' : '현재 Free 플랜 사용 중')" style="margin-top:10px;">현재 플랜</button>
         </div>
@@ -1412,13 +1411,9 @@
           </div>
           <div class="plan-price-note" id="proNote">자동 결제 없음 · 언제든 연장</div>
           <div class="plan-features">
-            <div class="plan-feat">✓ <b>무제한</b> 사진·음성 분석</div>
+            <div class="plan-feat">✓ 📷 <b>무제한</b> 사진 분석</div>
             <div class="plan-feat">✓ 🎤 음성 기록 (식단·장보기)</div>
-            <div class="plan-feat">✓ 📊 월간 AI 심층 리포트</div>
-            <div class="plan-feat">✓ 🩸 CGM 혈당 연동·예측</div>
             <div class="plan-feat">✓ 💊 복용약 상호작용 경고</div>
-            <div class="plan-feat">✓ 🍳 AI 레시피 추천</div>
-            <div class="plan-feat">✓ 🔔 스마트 알림</div>
           </div>
           <button class="btn btn-primary btn-small" id="proCtaBtn" onclick="openProSubscribe()" style="margin-top:10px;">💎 7일 무료 체험</button>
         </div>
@@ -5942,11 +5937,9 @@ GI(혈당지수)는 대략값(0~100, 모르면 50).`;
         <div style="background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.3); padding:14px; border-radius:12px; margin-bottom:16px;">
           <div style="font-size:13px; color:#fcd34d; font-weight:700; margin-bottom:8px;">Pro 전용 기능</div>
           <ul style="margin:0; padding-left:20px; color:var(--text); font-size:13px; line-height:1.8;">
+            <li>📷 무제한 사진 분석</li>
             <li>🎤 음성으로 기록 (사진 없이)</li>
-            <li>🩸 CGM 혈당 연동·예측</li>
-            <li>📊 월간 심층 리포트</li>
             <li>💊 복용약 상호작용 경고</li>
-            <li>🔔 스마트 알림 (영양 결핍 조기 경보)</li>
           </ul>
         </div>
         <div style="background:rgba(0,0,0,.2); border-radius:10px; padding:10px; margin-bottom:12px; text-align:center;">
@@ -11635,13 +11628,9 @@ JSON 형식:
         <div style="background:rgba(0,0,0,.25); border:1px solid rgba(255,255,255,.05); border-radius:12px; padding:14px; margin-bottom:14px;">
           <div style="font-size:12px; color:var(--accent); font-weight:700; margin-bottom:10px;">✨ Pro 전용 기능</div>
           <div style="font-size:13px; line-height:2; color:var(--text);">
-            ✓ <b style="color:#fcd34d;">무제한</b> 사진·음성 AI 분석<br>
+            ✓ 📷 <b style="color:#fcd34d;">무제한</b> 사진 AI 분석<br>
             ✓ 🎤 음성 기록 (식단·장보기 다품목)<br>
-            ✓ 📊 월간 AI 심층 건강 리포트<br>
-            ✓ 🩸 CGM 혈당 연동 및 예측<br>
-            ✓ 💊 복용약 상호작용 경고<br>
-            ✓ 🍳 냉장고 재료 기반 AI 레시피<br>
-            ✓ 🔔 영양 결핍 조기 알림
+            ✓ 💊 복용약 상호작용 경고
           </div>
         </div>
 
@@ -11746,8 +11735,8 @@ JSON 형식:
             ② 식단·체중·칼로리 기록 및 통계<br>
             ③ 장보기 리스트 관리 및 가격 비교<br>
             ④ 음성 입력 기록 (Pro)<br>
-            ⑤ CGM 혈당 연동 및 예측 (Pro)<br>
-            ⑥ AI 건강 리포트, 레시피 추천 (Pro)<br>
+            ⑤ 복용약·음식 상호작용 경고 (Pro)<br>
+            ⑥ 건강 리포트, 레시피 추천<br>
             ⑦ 기타 회사가 정하는 서비스
           </p>
 
@@ -11887,7 +11876,7 @@ JSON 형식:
             <b>빨이사오</b>(이하 "회사")는 다음의 목적을 위하여 개인정보를 처리합니다:<br>
             ① 서비스 제공 (AI 음식 분석, 건강 기록, 장보기 관리)<br>
             ② 회원 식별 및 본인 확인<br>
-            ③ Pro 구독 관리 및 결제 처리<br>
+            ③ Pro 이용권 관리 및 결제 처리<br>
             ④ 고객 문의 응대 및 분쟁 해결<br>
             ⑤ 서비스 개선을 위한 통계 분석(익명화)<br>
             ⑥ 법령상 의무 이행
@@ -11901,13 +11890,14 @@ JSON 형식:
             ② <b>선택 정보 (Pro 사용 시)</b>:<br>
             　• 음식 사진 (분석 즉시 폐기, 저장 안 함)<br>
             　• 음성 녹음 (텍스트 변환 즉시 폐기)<br>
-            　• CGM 혈당 수치 (기기 로컬 저장)<br>
+            　• 직접 입력한 건강 기록 (체중·공복혈당 등, 기기 로컬 저장)<br>
             ③ <b>자동 수집 정보</b>:<br>
             　• 기기 정보(OS, 브라우저), 서비스 이용 기록(익명)<br>
             　• IP 주소, 쿠키(세션 식별용)<br>
             ④ <b>결제 정보</b>:<br>
-            　• Apple App Store/Google Play 계정 식별자만 수집<br>
-            　• 카드번호·계좌번호는 <b>회사가 직접 수집/보관하지 않음</b>
+            　• 주문번호, 결제 식별값(paymentKey), 이용권 종류, 금액, 결제 수단 종류, 결제 시각, 이용 기간, 영수증 주소<br>
+            　• 구매 복원 시각 (최근 30일)<br>
+            　• 카드번호·계좌번호는 토스페이먼츠 결제창에서 처리되며 <b>회사가 직접 수집/보관하지 않음</b>
           </p>
 
           <h4 class="terms-h4">제3조 (개인정보의 저장 위치 및 방식)</h4>
@@ -11916,16 +11906,18 @@ JSON 형식:
             　• localStorage, IndexedDB에 암호화 없이 저장(기기 접근 시만 열람 가능)<br>
             ② <b>외부 API 일회성 전송</b>:<br>
             　• Google Gemini API: 이미지/텍스트 분석 시 즉시 전송·폐기 (Google 정책 준수)<br>
-            ③ 회사 자체 서버에는 <b>개인정보를 저장하지 않습니다</b>.
+            ③ <b>회사 서버 (Cloudflare)</b>:<br>
+            　• 이용권 확인·복원을 위한 <b>주문 기록</b>(제2조 ④의 결제 정보)만 저장합니다.<br>
+            　• 식사·건강 기록과 프로필은 <b>저장하지 않습니다</b>.
           </p>
 
           <h4 class="terms-h4">제4조 (개인정보의 보유 및 이용 기간)</h4>
           <p class="terms-p">
-            ① 원칙: 이용자가 앱을 삭제하거나 "모든 데이터 초기화"를 실행하면 <b>즉시 파기</b>됩니다.<br>
+            ① 원칙: 기기에 저장된 정보는 이용자가 앱을 삭제하거나 "모든 데이터 초기화"를 실행하면 <b>즉시 파기</b>됩니다.<br>
             ② 법령에 따른 보존:<br>
             　• 전자상거래법: 결제 기록 5년<br>
             　• 전자금융거래법: 로그 기록 1년<br>
-            ③ Pro 구독 해지 후 <b>30일 이내</b> 결제 정보 파기 (단, 세금계산서 보관분 제외)
+            ③ 회사 서버의 주문 기록은 위 법령에 따라 <b>5년간</b> 보관한 뒤 파기합니다.
           </p>
 
           <h4 class="terms-h4">제5조 (개인정보의 제3자 제공)</h4>
@@ -11934,7 +11926,7 @@ JSON 형식:
             다만, 다음의 경우 예외로 합니다:<br>
             ① 이용자가 사전 동의한 경우<br>
             ② 법령에 근거하여 수사기관이 요청한 경우<br>
-            ③ 결제 처리를 위한 Apple·Google에의 제공(필수 정보만)
+            ③ 결제 처리를 위한 <b>토스페이먼츠</b>에의 제공 (주문번호·상품명·금액 등 필수 정보만)
           </p>
 
           <h4 class="terms-h4">제6조 (개인정보 처리 위탁)</h4>
@@ -11942,9 +11934,12 @@ JSON 형식:
             ① <b>Google LLC (Gemini API)</b>: AI 음식·음성 분석 처리<br>
             　• 위탁 항목: 식사 이미지, 음성 텍스트<br>
             　• 보유 기간: 즉시 폐기 (Google 정책)<br>
-            ② <b>Apple Inc. / Google LLC</b>: 인앱결제 처리<br>
-            　• 위탁 항목: 결제 정보, 구독 상태<br>
-            　• 보유 기간: 각 플랫폼 정책
+            ② <b>토스페이먼츠 주식회사</b>: 결제·취소 처리<br>
+            　• 위탁 항목: 주문번호, 상품명, 금액, 이용자가 결제창에 입력한 결제 정보<br>
+            　• 보유 기간: 관련 법령 및 토스페이먼츠 정책<br>
+            ③ <b>Cloudflare, Inc.</b>: 결제 확인 서버 운영 및 주문 기록 보관<br>
+            　• 위탁 항목: 제2조 ④의 결제 정보<br>
+            　• 보유 기간: 제4조 ③과 같음
           </p>
 
           <h4 class="terms-h4">제7조 (이용자의 권리)</h4>
@@ -11969,7 +11964,7 @@ JSON 형식:
             회사는 다음의 조치를 시행합니다:<br>
             ① <b>기술적 조치</b>: HTTPS 통신 암호화, API 키 환경변수 관리<br>
             ② <b>관리적 조치</b>: 개인정보 접근 권한 최소화, 정기 보안 점검<br>
-            ③ <b>물리적 조치</b>: 서버를 두지 않는 Local-First 설계로 유출 위험 최소화
+            ③ <b>물리적 조치</b>: 식사·건강 기록을 서버에 두지 않는 Local-First 설계로 유출 위험 최소화
           </p>
 
           <h4 class="terms-h4">제10조 (만 14세 미만 아동)</h4>
@@ -12004,7 +11999,7 @@ JSON 형식:
             <b style="color:var(--text);">주소</b>: 경기도 오산시 청학로 110-13<br>
             <br>
             <span style="color:#6ee7b7;">시행일자: 2026년 1월 1일</span><br>
-            <span style="color:#6ee7b7;">최종개정: 2026년 4월 22일</span>
+            <span style="color:#6ee7b7;">최종개정: 2026년 12월 23일</span>
           </div>
         </div>
 
